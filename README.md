@@ -58,6 +58,14 @@ install command; switch an existing install with `dh channel use rc`. See
 [Release channels](docs/CHANNELS.md) for side-by-side installs, JSON output and
 per-channel profiles.
 
+## Plugins
+
+Plugins installed on your Deephaven server can add commands to `dh`: ways to
+look at objects, such as `dh object ui-dashboard` for `deephaven.ui` dashboards, and new
+top-level commands. `dh` finds them on the server; there's nothing to install.
+See [TypeScript plugins](docs/PLUGINS_TS.md), and
+[Writing a TypeScript plugin](docs/PLUGINS_TS_AUTHORING.md) to make one.
+
 ## Auto-update
 
 `dh` checks its channel's build at most once per `DH_UPDATE_INTERVAL` (default
