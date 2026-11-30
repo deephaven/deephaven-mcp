@@ -183,7 +183,7 @@ At run time:
   plugin`); or it lacks the invoked leaf or view
   (`<package>: module has no <command path>`).
 - `plugin_unavailable`: a registered command's package isn't in the cache
-  (`<package>@<version> isn't cached`, hint `Run dh plugin sync.`).
+  (`<package>@<version> isn't cached`, hint ``Run `dh plugin sync`.``).
 - A package outside its `dh` range or API, or rejected by a name conflict,
   isn't registered, so invoking its noun is commander's `usage` for an unknown
   command; `dh plugin` shows why.
@@ -402,15 +402,14 @@ the `ObjectView` and `ctx` types, and the `deephaven-cli-plugin` bin:
 
 ### 3. Object views (PR 4, after the `dh object` PR)
 
-- **Registration before parsing:** when `argv` is a `dh object` (or
-  `dh console object`) subcommand other than a built-in, or is `detail`, and
-  not `--help`,
-  `dh` resolves the target console, fetches its worker's source (manifest,
-  then new or changed packages), records it in `consoles.json`, and registers
-  that worker's views. Then it parses. With `--help`, views come from
+- **Registration before parsing:** when `argv` is `dh object` (or
+  `dh console object`) `detail` or any non-built-in subcommand, and not
+  `--help`, `dh` resolves the target console, fetches its worker's source
+  (manifest, then new or changed packages), records it in `consoles.json`, and
+  registers that worker's views. Then it parses. With `--help`, views come from
   `consoles.json`'s cache, and are fetched only if that console has none.
-  Unknown after that: `usage`, `No dh object subcommand <x>. Run \`dh object\`
-  to see what each object uses.`
+  Unknown after that: `usage`, `No dh object subcommand <x>`, hint
+  ``Run `dh object` to see what each object uses.``
 - **Listing:** a named object's label is the built-in subcommand for its type
   (`table` for `Table`), else the view handling it, else its type string.
   `-o json` adds `command` (the subcommand, or `null`).
@@ -424,9 +423,10 @@ the `ObjectView` and `ctx` types, and the `deephaven-cli-plugin` bin:
   - `resolveRef` fails with `not_found`: `not_found`,
     `<name> has no object <n>`.
   - The object's type isn't one the invoked subcommand handles: `usage`,
-    `<name> --ref <n> is <type>; use dh object <sub> <name> --ref <n>`, or
-    `<name> --ref <n> is <type>, which no dh object subcommand displays; use
-    dh object detail <name> --ref <n>`.
+    `<name> --ref <n> is <type>`, hint
+    ``Use `dh object <sub> <name> --ref <n>`.``, or
+    ``Use `dh object detail <name> --ref <n>`.`` when no subcommand displays
+    it.
   - Otherwise the subcommand runs on that object: a built-in on the fetched
     object; a view with `ctx.object` set to it, `name` the outer name and
     `ref` `<n>`.
@@ -439,9 +439,9 @@ the `ObjectView` and `ctx` types, and the `deephaven-cli-plugin` bin:
     the header, per `docs/ARCHITECTURE.md`.
     - Nothing: nothing more.
     - A subcommand with a required option: the hint
-      `dh object <sub> needs options: dh object <sub> --help`. It isn't run.
+      ``Needs options: `dh object <sub> --help` ``. It isn't run.
     - A subcommand with other options: the hint
-      `More options: dh object <sub> --help`, a blank line, and its human
+      ``More options: `dh object <sub> --help` ``, a blank line, and its human
       output with no options given.
     - A subcommand with no options: a blank line and its human output.
   - `-o json`: `{ "name": "<name>", "ref": <n> | null, "type": "<type>",
@@ -483,9 +483,9 @@ into `dist/cli/` after the web build, and `deephaven.cli.spec` in
   `(<n> options)` for a picker's items. Quoted text longer than 120
   characters is cut to 119 and `…`.
 - **Hint:** only when some exported object has a subcommand, after a blank
-  line, `Inspect a nested object: dh object <type> <name> --ref <id>` and
-  then `  e.g. dh object <sub> <name> --ref <n> for [<sub>:<n>]`, with the
-  lowest-numbered exported object that has a subcommand.
+  line, ``Inspect a nested object: `dh object <type> <name> --ref <n>` ``,
+  then, indented two spaces, ``e.g. `dh object <sub> <name> --ref <n>` `` for
+  the lowest-numbered exported object that has a subcommand.
 - **JSON:** `tree` is the root node; a node is
   `{ "element": "<x>", "label"?: "…", "active"?: true, "selected"?: "…",
   "options"?: <n>, "children"?: [...] }`, an exported object is
@@ -633,15 +633,13 @@ item's ID isn't reused.
       displays, named or by `--ref`, prints only its header, exit 0;
       `-o json` has `command` and `output` `null`.
       `dh object table <name> --ref <n>` on such an object gives section 3's
-      message naming `dh object detail`.
+      hint naming `dh object detail`.
 - [ ] **plugins-ts-obj-8** When the view fails, `dh object detail` fails
       with the view's error and exit code and nothing on stdout.
 - [ ] **plugins-ts-obj-9** `dh object detail` on a type whose view has an
-      option prints `More options: dh object <view> --help`, indented
-      under the header, before the view's output; with a required option, it
-      prints `dh object <view> needs options: dh object <view> --help`,
-      indented the same, doesn't run the view, exits 0, and `-o json` has
-      `output` `null`.
+      option prints section 3's `More options` hint before the view's output;
+      with a required option, it prints the `Needs options` hint, doesn't run
+      the view, exits 0, and `-o json` has `output` `null`.
 
 ### deephaven-plugins: `dh object ui` and `dh object ui-dashboard`
 

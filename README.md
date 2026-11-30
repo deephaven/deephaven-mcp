@@ -60,9 +60,11 @@ per-channel profiles.
 
 ## Plugins
 
-Plugins installed on your Deephaven server can add commands to `dh`: ways to
-look at objects, such as `dh object ui-dashboard` for `deephaven.ui` dashboards, and new
-top-level commands. `dh` finds them on the server; there's nothing to install in `dh` itself.
+Plugins add commands to `dh`: ways to look at objects, such as
+`dh object ui-dashboard` for `deephaven.ui` dashboards, and new top-level
+commands. They're provided by your Deephaven server, so what `dh` can do
+matches the server it's connected to; there's nothing to install in `dh`
+itself.
 See [TypeScript plugins](docs/PLUGINS_TS.md), and
 [Writing a TypeScript plugin](docs/PLUGINS_TS_AUTHORING.md) to make one.
 

@@ -124,10 +124,10 @@ files are cached once and shared by every source serving it.
   periodic background check refresh them. The check runs after other commands
   at most once per `DH_PLUGIN_REFRESH` hours, as a detached `dh plugin sync`
   the command doesn't wait for.
-- **Object views:** for `dh object detail` and any `dh object` subcommand
-  other than built-ins, but not `--help`, `dh` resolves the target console,
-  fetches its worker's `manifest.json` and any new or changed package, and
-  registers that worker's views before parsing. So a run always uses the
+- **Object views:** before parsing `dh object detail` or a view (not
+  `--help`), `dh` resolves the target console, fetches its worker's
+  `manifest.json` and any new or changed package, and registers that worker's
+  views. So a run always uses the
   worker's current version, with its current options. `--help` uses the cache,
   and fetches only if that console has no cache yet.
 
@@ -257,11 +257,10 @@ counts them the same way). Rendering only starts when the client sends
   returns, in the same `dh` process and over the same connection. The runtime
   that resolved the ref stays alive, holding the outer object open, until the
   command ends. The nested object's type must be one `<view>` handles.
-- **`dh object detail <name> [--ref <n>]`** shows any object: its type, then
-  the output of `objectCommand(type)` run with no options, with a hint when
-  that subcommand has more. One with a required option isn't run; `detail`
-  points to it instead. When there's no subcommand, it shows the type only, so
-  `--ref` reaches objects no subcommand displays.
+- **`dh object detail <name> [--ref <n>]`** shows any object's type, then
+  `objectCommand(type)`'s output with default options, or a hint to it if an
+  option is required. With no subcommand it shows the type only, so `--ref`
+  reaches objects nothing else displays.
 - **Refs are one level deep,** and reflect the object's initial state: each
   run is a fresh connection, and interaction is out of scope.
 
