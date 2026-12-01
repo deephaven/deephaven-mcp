@@ -58,6 +58,13 @@ install command; switch an existing install with `dh channel use rc`. See
 [Release channels](docs/CHANNELS.md) for side-by-side installs, JSON output and
 per-channel profiles.
 
+## Objects
+
+List a console's objects with `dh object`, and look at one with its view,
+such as `dh object table my_tbl` or `dh object ui-dashboard my_dash`, or with
+`dh object detail`, which picks the view for you. See [Objects](docs/OBJECTS.md)
+for object ids, views and JSON output.
+
 ## Plugins
 
 Plugins add commands to `dh`: ways to look at objects, such as
