@@ -39,7 +39,7 @@ $ dh object ui-dashboard my_dash
       [table:0] 150 rows, 7 columns
     [stack]
       [panel] "Prices" [active]
-        [table:1] 20 rows, 3 columns
+        [table:1] 3 rows, 3 columns
       [panel] "Chart"
         [deephaven.plot.express.DeephavenFigure:2]
   [panel] "Controls"
@@ -47,7 +47,30 @@ $ dh object ui-dashboard my_dash
     [button] "Refresh"
 
 Inspect a nested object: `dh object <type> my_dash --ref <n>`
-  e.g. `dh object table my_dash --ref 0`
+```
+
+For example, the "Prices" table and the figure. `dh object detail` finds the
+subcommand for the type itself, so it shows the table without naming `table`:
+
+```text
+$ dh object table my_dash --ref 1
+Symbol  Price   Change
+AAPL    189.42  +1.20
+MSFT    411.10  -0.35
+GOOG    176.85  +0.60
+
+$ dh object detail my_dash --ref 1
+type: Table
+
+Symbol  Price   Change
+AAPL    189.42  +1.20
+MSFT    411.10  -0.35
+GOOG    176.85  +0.60
+
+More options: `dh object table --help`
+
+$ dh object detail my_dash --ref 2
+type: deephaven.plot.express.DeephavenFigure
 ```
 
 `dh object ui` shows an element the same way, with the element at the top:
@@ -60,7 +83,6 @@ $ dh object ui my_el
   [table:0] 20 rows, 3 columns
 
 Inspect a nested object: `dh object <type> my_el --ref <n>`
-  e.g. `dh object table my_el --ref 0`
 ```
 
 - The tree shows panels, layout and controls in their starting state. Each run
@@ -68,8 +90,7 @@ Inspect a nested object: `dh object <type> my_el --ref <n>`
 - **Nested objects are numbered** (`[table:0]`), since they usually have no
   name. Each is labeled as `dh object` would list it: its subcommand, or its
   type when none, as for the figure.
-- The hint appears only when some nested object has a subcommand, and its
-  example uses the first one.
+- The hint appears when there are nested objects.
 - With `-o json`, the tree is nested objects.
 
 ### Nested objects: `--ref`
@@ -90,39 +111,30 @@ Use the subcommand the label names. For an object labeled with its type, use
 
 ### Any object: `dh object detail`
 
-`dh object detail <name> [--ref <n>]` shows an object's type, then its
-subcommand's output with default options:
+`dh object detail <name> [--ref <n>]` shows what `dh` knows about an object:
+its type, then its subcommand's output with default options:
 
 ```text
 $ dh object detail my_el
-my_el (deephaven.ui.Element)
+type: deephaven.ui.Element
 
 [flex]
-  ...
+  [picker] "Symbol" selected="AAPL" (12 options)
+  [text] "Last refreshed 09:30"
+  [table:0] 20 rows, 3 columns
+
+Inspect a nested object: `dh object <type> my_el --ref <n>`
 ```
 
-- If the subcommand has options, a hint says where to find them:
-
-  ```text
-  $ dh object detail my_tbl
-  my_tbl (Table)
-    More options: `dh object table --help`
-
-  ...
-  ```
-
+- If the subcommand has options, a hint at the end says where to find them,
+  as for the table above.
 - If one of its options is required, the subcommand isn't run, and the hint
   is ``Needs options: `dh object <type> --help` ``.
-- If nothing displays the type, only the type is shown. This is how `--ref`
-  reaches such objects:
+- If nothing displays the type, only the type is shown, as for the figure
+  above. This is how `--ref` reaches such objects.
 
-  ```text
-  $ dh object detail my_dash --ref 2
-  my_dash --ref 2 (deephaven.plot.express.DeephavenFigure)
-  ```
-
-With `-o json`, it returns `name`, `ref`, `type`, `command` and `output`: the
-subcommand's `-o json` result, or `null` if it didn't run.
+With `-o json`, it returns `type`, `command` and `output`: the subcommand's
+`-o json` result, or `null` if it didn't run.
 
 ## Plugin commands
 
