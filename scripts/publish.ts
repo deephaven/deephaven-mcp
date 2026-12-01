@@ -6,6 +6,9 @@
  *   <tag>  `cli-vX.Y.Z` or `cli-vX.Y.Z-<channel>.<build>`
  *   <dir>  the output of `bun run release <tag> <dir>`
  *
+ *   Env: `GITHUB_REPOSITORY` and `GITHUB_SHA` (required); `GH_TOKEN` on CI,
+ *   which also authenticates `git push`.
+ *
  * 1. Creates the `<tag>` release attaching every file in `<dir>`. GitHub
  *    creates the `<tag>` tag itself, on `GITHUB_SHA`, as part of the release.
  * 2. Moves the `cli-channel-<channel>` release to this build, only if
@@ -38,13 +41,11 @@
  *   Assets: manifest.json
  *
  * The channel tag and the branch check use `git` against the checkout's
- * `origin`; releases (and the versioned tag) use `gh`. Needs
- * `GITHUB_REPOSITORY` and `GITHUB_SHA`, and `GH_TOKEN` on CI (also used to
- * authenticate `git push`).
+ * `origin`; releases (and the versioned tag) use `gh`.
  */
 import { readdir } from "node:fs/promises";
 import { join, resolve } from "node:path";
-import { notesStartTag, parseTag, RELEASE_CHANNEL } from "../src/channel.ts";
+import { isReleaseChannel, notesStartTag, parseTag } from "../src/channel.ts";
 
 const [tag, dir] = process.argv.slice(2);
 const parsed = tag ? parseTag(tag) : undefined;
@@ -118,7 +119,7 @@ run([
   "--latest=false",
   "--generate-notes",
   ...(start ? ["--notes-start-tag", start] : []),
-  ...(channel === RELEASE_CHANNEL ? [] : ["--prerelease"]),
+  ...(isReleaseChannel(parsed) ? [] : ["--prerelease"]),
 ]);
 
 // 2. Only the newest commit on the branch may move the channel release.
@@ -169,7 +170,7 @@ if (exists) {
 
 // The manifest goes last: it is what installed CLIs and the install scripts read.
 const uploads = [
-  ...(channel === RELEASE_CHANNEL ? ["install.sh", "install.ps1"] : []),
+  ...(isReleaseChannel(parsed) ? ["install.sh", "install.ps1"] : []),
   "manifest.json",
 ];
 for (const name of uploads) {

@@ -43,6 +43,10 @@ export interface CliTag {
   build?: number;
 }
 
+/** True for a tag on the default `release` channel. */
+export const isReleaseChannel = (tag: CliTag): boolean =>
+  tag.channel === RELEASE_CHANNEL;
+
 /** Parses a `cli-vX.Y.Z` or `cli-vX.Y.Z-<channel>.<build>` tag; anything else is undefined. */
 export function parseTag(tag: string): CliTag | undefined {
   if (RELEASE_TAG.test(tag)) {
@@ -79,10 +83,16 @@ export function formatVersion(
 }
 
 const parseAll = (tags: Iterable<string>): CliTag[] =>
-  [...tags].flatMap((tag) => parseTag(tag) ?? []);
+  [...tags].map((tag) => parseTag(tag)).filter((t) => t !== undefined);
 
 const highest = (tags: CliTag[]): CliTag | undefined =>
   tags.sort((a, b) => compare(b.version, a.version))[0];
+
+/** A filter for tags whose version is below `version`. */
+const isBelow =
+  (version: string) =>
+  (t: CliTag): boolean =>
+    compare(t.version, version) < 0;
 
 /**
  * The version CI publishes next on `channel`, given every tag in the repo and
@@ -101,9 +111,7 @@ export function nextVersion(
     );
   }
   const parsed = parseAll(tags);
-  const last =
-    highest(parsed.filter((t) => t.channel === RELEASE_CHANNEL))?.version ??
-    "0.0.0";
+  const last = highest(parsed.filter(isReleaseChannel))?.version ?? "0.0.0";
   const bumped = inc(last, "patch") as string;
   const base = compare(bumped, pkgVersion) >= 0 ? bumped : pkgVersion;
 
@@ -126,17 +134,15 @@ export function notesStartTag(
   const current = parseTag(tag);
   if (!current) throw new Error(`Not a CLI tag: ${tag}`);
   const parsed = parseAll(tags);
-  const below = (t: CliTag) => compare(t.version, current.version) < 0;
-  const releasesBelow = (version: string) =>
-    parsed.filter(
-      (t) => t.channel === RELEASE_CHANNEL && compare(t.version, version) < 0,
-    );
+  const releases = parsed.filter(isReleaseChannel);
 
-  if (current.channel === RELEASE_CHANNEL) {
-    return highest(releasesBelow(current.version))?.tag;
+  if (isReleaseChannel(current)) {
+    return highest(releases.filter(isBelow(current.version)))?.tag;
   }
-  const sameChannel = parsed.filter(
-    (t) => t.channel === current.channel && below(t),
-  );
-  return (highest(sameChannel) ?? highest(releasesBelow(current.base)))?.tag;
+  const sameChannel = parsed
+    .filter((t) => t.channel === current.channel)
+    .filter(isBelow(current.version));
+  const start =
+    highest(sameChannel) ?? highest(releases.filter(isBelow(current.base)));
+  return start?.tag;
 }
