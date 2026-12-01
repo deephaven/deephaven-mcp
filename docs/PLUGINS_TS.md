@@ -1,8 +1,6 @@
 # TypeScript plugins
 
-Plugins add commands to `dh`. They come from your Deephaven server, so what
-`dh` can do matches the server it's connected to, and there's nothing to
-install in `dh` itself. There are two kinds:
+Plugins add commands to `dh`. There are two kinds:
 
 - **Object plugins** add ways to look at objects (see [Objects](OBJECTS.md)),
   with either or both of:
@@ -12,10 +10,18 @@ install in `dh` itself. There are two kinds:
   - **Resolvers:** turn a locator into an object the plugin provides.
     For example, the `ui` plugin resolves `my_dash/1` to a table in the
     dashboard.
-- **Command plugins** add top-level commands, such as `dh dbserver` below.
 
-`table` and `ui` are built into `dh`; `ui` until it's bundled with the
-`deephaven.ui` plugin.
+  An object plugin can be built into the CLI (e.g. `dh object table`) or
+  bundled as part of a web plugin. The initial implementation of the `ui`
+  plugin will be built into the CLI, but the plan is to bundle it with the
+  existing `deephaven.ui` plugin.
+- **Command plugins** add top-level commands, such as `dh dbserver` below.
+  They're always bundled with a web plugin.
+
+A bundled plugin is in the same package as a Deephaven web plugin. Installing
+the web plugin on a server provides it, and `dh` fetches it from there, so
+what `dh` can do matches the server it's connected to, and there's nothing to
+install in `dh` itself.
 
 Plugins run in a sandbox. They can use the Deephaven JS APIs, signed in with
 your profile and limited to its permissions:
