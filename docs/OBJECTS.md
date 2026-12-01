@@ -155,6 +155,9 @@ $ dh object ui my_dash/3
 [flex]
   [picker] "Symbol" selected="AAPL" (12 options)
   [button] "Refresh"
+  [table:0] 3 rows, 2 columns
+
+Open one: `dh object detail my_dash/3/<locator>`
 
 $ dh object detail my_dash/2
 type: deephaven.plot.express.DeephavenFigure
