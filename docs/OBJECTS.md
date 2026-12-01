@@ -192,7 +192,8 @@ is a table, and a figure is a figure.
   [TypeScript plugins](PLUGINS_TS.md). Writing one is in
   [Writing a TypeScript plugin](PLUGINS_TS_AUTHORING.md).
 
-What `ui` and `ui-dashboard` show is in [`deephaven.ui` objects](UI.md).
+What each built-in plugin shows is in [Tables](OBJECTS_TABLE.md) and
+[`deephaven.ui` objects](OBJECTS_UI.md).
 
 ## Errors
 
