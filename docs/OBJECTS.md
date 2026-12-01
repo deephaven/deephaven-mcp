@@ -166,8 +166,8 @@ An object plugin can provide either or both of:
 
 - **An object view:** a `dh object` subcommand for some object types, such as
   `ui` for `deephaven.ui.Element`. Each type has at most one view.
-- **An object resolver:** for some object types, finds an object by locator
-  inside an object of that type. Each type has at most one resolver.
+- **An object resolver:** for some object types, turns a locator into an
+  object the plugin provides. Each type has at most one resolver.
 
 `dh` picks both by type (see [Object ids](#object-ids)), so a dashboard's
 resolver finds a table and `table` shows it, and neither knows about the
@@ -181,9 +181,9 @@ is a table, and a figure is a figure.
 
 - **Built-in plugins** load the same way as a server's, and run in the same
   sandbox.
-- **Conflicts:** if a server's plugin claims a type or view name that a
-  built-in has, the built-in wins. If two server plugins claim the same one,
-  neither gets it. `dh plugin` shows why.
+- **Conflicts:** a plugin that claims a type or view name a built-in has
+  isn't used at all. If two other plugins claim the same one, neither is
+  used. `dh plugin` shows why.
 - **Other plugins** come from the worker of the console `dh object` targets.
   Where plugins come from and how to manage them is in
   [TypeScript plugins](PLUGINS_TS.md). Writing one is in
