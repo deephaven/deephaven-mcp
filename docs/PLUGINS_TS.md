@@ -34,10 +34,16 @@ your profile and limited to its permissions:
 
 They can't reach your file system, other profiles or saved credentials.
 
+How plugins work is in
+[TypeScript plugins architecture](PLUGINS_TS_ARCHITECTURE.md); writing one is
+in [Writing a TypeScript plugin](PLUGINS_TS_AUTHORING.md).
+
 ## Command plugins
 
-For example, a hypothetical `@example/dh-dbserver` plugin could add
-`dh dbserver`, which lists an Enterprise server's query and merge servers:
+`@example/dh-dbserver`, the example in
+[Writing a TypeScript plugin](PLUGINS_TS_AUTHORING.md#the-shape-of-a-plugin),
+adds `dh dbserver`, which lists an Enterprise server's query and merge
+servers:
 
 ```text
 $ dh dbserver
@@ -148,5 +154,5 @@ fails with `plugin_failed` and a message naming it, for example
 | Variable | Effect |
 | --- | --- |
 | `DH_PLUGIN_REFRESH` | Hours between background checks (default 24); `0` after every command; `off` never |
-| `DH_PLUGIN_PACKAGES` | Local plugin packages to use instead of the server's, for plugin authors |
+| `DH_PLUGIN_PACKAGES` | Local plugin packages to use instead of the server's, for plugin authors (see [Writing a TypeScript plugin](PLUGINS_TS_AUTHORING.md#testing-locally)) |
 | `DH_DEBUG=1` | Show plugin stacks and background check failures |
