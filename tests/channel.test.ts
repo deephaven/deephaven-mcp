@@ -56,41 +56,43 @@ describe("[channels-pub-1] parseTag", () => {
 });
 
 describe("[channels-pub-1] nextVersion", () => {
-  test.each([
-    [[], "3.0.0", "release", "3.0.0"],
-    [[], "3.0.0", "rc", "3.0.0-rc.0"],
-    [["cli-v3.1.0"], "3.1.0", "rc", "3.1.1-rc.0"],
-    [["cli-v3.1.0", "cli-v3.1.1-rc.0"], "3.1.0", "rc", "3.1.1-rc.1"],
-    [
-      ["cli-v3.1.0", "cli-v3.1.1-rc.1"],
-      "3.1.0",
-      "alpha-bar",
-      "3.1.1-alpha-bar.0",
-    ],
-    [["cli-v3.1.0", "cli-v3.1.1-rc.1"], "3.1.0", "release", "3.1.1"],
-    [["cli-v3.1.1"], "3.1.0", "rc", "3.1.2-rc.0"],
-    [["cli-v3.1.1"], "3.2.0", "rc", "3.2.0-rc.0"],
-    [["cli-v3.2.0"], "3.2.0", "rc", "3.2.1-rc.0"],
-    [["cli-v3.2.0"], "3.1.0", "alpha-bar", "3.2.1-alpha-bar.0"],
+  const cases = (channel: string, rows: [string[], string, string][]) =>
+    describe(channel, () => {
+      test.each(rows)("%p, package.json %s → %s", (tags, pkg, expected) => {
+        expect(nextVersion(tags, pkg, channel)).toBe(expected);
+      });
+    });
+
+  cases("release", [
+    // tags, pkg, expected
+    [[], "3.0.0", "3.0.0"],
+    [["cli-v3.1.0", "cli-v3.1.1-rc.1"], "3.1.0", "3.1.1"],
+  ]);
+  cases("rc", [
+    // tags, pkg, expected
+    [[], "3.0.0", "3.0.0-rc.0"],
+    [["cli-v3.1.0"], "3.1.0", "3.1.1-rc.0"],
+    [["cli-v3.1.0", "cli-v3.1.1-rc.0"], "3.1.0", "3.1.1-rc.1"],
+    [["cli-v3.1.1"], "3.1.0", "3.1.2-rc.0"],
+    [["cli-v3.1.1"], "3.2.0", "3.2.0-rc.0"],
+    [["cli-v3.2.0"], "3.2.0", "3.2.1-rc.0"],
     [
       ["v2.1.0", "cli-vfoo", "cli-v03.1.1-rc.0", "cli-v3.1.0"],
       "3.1.0",
-      "rc",
       "3.1.1-rc.0",
     ],
     [
       ["cli-v3.1.1-rc.0", "cli-v3.1.1-rc.4", "cli-v3.1.1-rc.2"],
       "3.1.1",
-      "rc",
       "3.1.1-rc.5",
     ],
-    [["cli-v3.1.1-rc.3"], "3.2.0", "rc", "3.2.0-rc.0"],
-  ] as [string[], string, string, string][])(
-    "%p, package.json %s, %s → %s",
-    (tags, pkg, channel, expected) => {
-      expect(nextVersion(tags, pkg, channel)).toBe(expected);
-    },
-  );
+    [["cli-v3.1.1-rc.3"], "3.2.0", "3.2.0-rc.0"],
+  ]);
+  cases("alpha-bar", [
+    // tags, pkg, expected
+    [["cli-v3.1.0", "cli-v3.1.1-rc.1"], "3.1.0", "3.1.1-alpha-bar.0"],
+    [["cli-v3.2.0"], "3.1.0", "3.2.1-alpha-bar.0"],
+  ]);
 
   test("rejects a prerelease package.json version", () => {
     expect(() => nextVersion([], "3.2.0-beta", "rc")).toThrow("plain X.Y.Z");
@@ -102,6 +104,7 @@ describe("[channels-pub-1] nextVersion", () => {
 
 describe("[channels-pub-2] notesStartTag", () => {
   test.each([
+    // tags, tag, expected
     [["cli-v3.1.0"], "cli-v3.1.1", "cli-v3.1.0"],
     [["cli-v3.1.0", "cli-v3.1.1-rc.0"], "cli-v3.1.1-rc.1", "cli-v3.1.1-rc.0"],
     [["cli-v3.1.0"], "cli-v3.1.1-rc.0", "cli-v3.1.0"],
