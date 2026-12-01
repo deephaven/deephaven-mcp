@@ -65,8 +65,7 @@ Plugins add commands to `dh`: ways to look at objects, such as
 commands. They're provided by your Deephaven server, so what `dh` can do
 matches the server it's connected to; there's nothing to install in `dh`
 itself.
-See [TypeScript plugins](docs/PLUGINS_TS.md), and
-[Writing a TypeScript plugin](docs/PLUGINS_TS_AUTHORING.md) to make one.
+See [TypeScript plugins](docs/PLUGINS_TS.md).
 
 ## Auto-update
 
