@@ -434,19 +434,18 @@ the `ObjectView` and `ctx` types, and the `deephaven-cli-plugin` bin:
   registered view for it, else `null`. Never `detail`.
 - **`dh object detail <name>`:** a built-in that shows any object, taking
   only `--ref` and `--console`. It resolves `--ref` like any subcommand, then:
-  - Human output: `<name> (<type>)`, or `<name> --ref <n> (<type>)`, then by
-    what `objectCommand(type)` names. Hint lines are indented two spaces under
-    the header, per `docs/ARCHITECTURE.md`.
+  - Human output: only what `dh` knows about the object, not the name or ref
+    it was reached by: `type: <type>`, then by what `objectCommand(type)`
+    names. Hints come last, after a blank line, as for errors.
     - Nothing: nothing more.
-    - A subcommand with a required option: the hint
+    - A subcommand with a required option: a blank line and the hint
       ``Needs options: `dh object <sub> --help` ``. It isn't run.
-    - A subcommand with other options: the hint
-      ``More options: `dh object <sub> --help` ``, a blank line, and its human
-      output with no options given.
+    - A subcommand with other options: a blank line, its human output with no
+      options given, a blank line, and the hint
+      ``More options: `dh object <sub> --help` ``.
     - A subcommand with no options: a blank line and its human output.
-  - `-o json`: `{ "name": "<name>", "ref": <n> | null, "type": "<type>",
-    "command": "<sub>" | null, "output": <the subcommand's -o json result> |
-    null }`. `output` is `null` when the subcommand isn't run.
+  - `-o json`: `{ "type": "<type>", "command": "<sub>" | null,
+    "output": <the subcommand's -o json result> | null }`. `output` is `null` when the subcommand isn't run.
   - If the subcommand fails, `detail` fails with the same error and exit
     code, and prints nothing on stdout.
 
@@ -482,10 +481,8 @@ into `dist/cli/` after the web build, and `deephaven.cli.spec` in
   `selected="<key>"` from `selected_key`, else `default_selected_key`; and
   `(<n> options)` for a picker's items. Quoted text longer than 120
   characters is cut to 119 and `…`.
-- **Hint:** only when some exported object has a subcommand, after a blank
-  line, ``Inspect a nested object: `dh object <type> <name> --ref <n>` ``,
-  then, indented two spaces, ``e.g. `dh object <sub> <name> --ref <n>` `` for
-  the lowest-numbered exported object that has a subcommand.
+- **Hint:** only when there are exported objects, after a blank line,
+  ``Inspect a nested object: `dh object <type> <name> --ref <n>` ``.
 - **JSON:** `tree` is the root node; a node is
   `{ "element": "<x>", "label"?: "…", "active"?: true, "selected"?: "…",
   "options"?: <n>, "children"?: [...] }`, an exported object is
@@ -626,18 +623,18 @@ item's ID isn't reused.
       `plugin`, `pluginKind` and `types`; a view claiming `Table` is rejected
       as `invalid: view <view> can't handle Table`.
 - [ ] **plugins-ts-obj-6** `dh object detail <name>` on a `deephaven.ui`
-      element prints `<name> (deephaven.ui.Element)`, a blank line, and the
+      element prints `type: deephaven.ui.Element`, a blank line, and the
       same output as `dh object ui <name>`; `-o json` returns section 3's
       shape with `output` equal to `dh object ui <name> -o json`.
 - [ ] **plugins-ts-obj-7** `dh object detail` on a type no subcommand
-      displays, named or by `--ref`, prints only its header, exit 0;
+      displays, named or by `--ref`, prints only `type: <type>`, exit 0;
       `-o json` has `command` and `output` `null`.
       `dh object table <name> --ref <n>` on such an object gives section 3's
       hint naming `dh object detail`.
 - [ ] **plugins-ts-obj-8** When the view fails, `dh object detail` fails
       with the view's error and exit code and nothing on stdout.
 - [ ] **plugins-ts-obj-9** `dh object detail` on a type whose view has an
-      option prints section 3's `More options` hint before the view's output;
+      option prints section 3's `More options` hint after the view's output;
       with a required option, it prints the `Needs options` hint, doesn't run
       the view, exits 0, and `-o json` has `output` `null`.
 
