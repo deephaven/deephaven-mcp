@@ -10,9 +10,9 @@ listed, with its type.
 
 | Command | Purpose |
 | --- | --- |
-| `dh object` | List the console's objects, each with the view that shows it |
+| `dh object` | List the console's objects, each with the views that show it |
 | `dh object <view> <object-id>` | Show an object with that view and its options |
-| `dh object detail <object-id>` | Show any object's type, then what its view shows |
+| `dh object detail <object-id>` | Show any object's type, then what its view shows or which views to use |
 
 Every subcommand takes `--console` to choose the console, as `dh exec` does,
 and `-o json`. `dh console object` is the same command.
@@ -24,20 +24,24 @@ $ dh object
 my_tbl:table
 my_el:ui
 my_dash:ui-dashboard
+my_points:map,scatter
 my_fig:deephaven.plot.express.DeephavenFigure
 ```
 
-Each object is listed with the view that shows it, or its type when
-none does, as for `my_fig`.
+Each object is listed with the views that show it, or its type when none
+does, as for `my_fig`. A type can have views from several plugins, listed
+with commas: here, two hypothetical plugins add `map` and `scatter` views for
+an `example.Points` type.
 
 With `-o json`, it prints one JSON line, shown here formatted:
 
 ```json
 [
-  { "name": "my_tbl", "type": "Table", "view": "table" },
-  { "name": "my_el", "type": "deephaven.ui.Element", "view": "ui" },
-  { "name": "my_dash", "type": "deephaven.ui.Dashboard", "view": "ui-dashboard" },
-  { "name": "my_fig", "type": "deephaven.plot.express.DeephavenFigure", "view": null }
+  { "name": "my_tbl", "type": "Table", "views": ["table"] },
+  { "name": "my_el", "type": "deephaven.ui.Element", "views": ["ui"] },
+  { "name": "my_dash", "type": "deephaven.ui.Dashboard", "views": ["ui-dashboard"] },
+  { "name": "my_points", "type": "example.Points", "views": ["map", "scatter"] },
+  { "name": "my_fig", "type": "deephaven.plot.express.DeephavenFigure", "views": [] }
 ]
 ```
 
@@ -67,7 +71,8 @@ $ dh object ui my_el
 ## Any object: `dh object detail`
 
 `dh object detail <object-id>` shows what `dh` knows about an object: its type,
-then its view's output with no options. It takes the view's options too:
+then, if one view shows it, that view's output with no options. It takes the
+view's options too:
 
 ```text
 $ dh object detail my_tbl --sort Price
@@ -84,46 +89,74 @@ $ dh object detail my_fig
 type: deephaven.plot.express.DeephavenFigure
 ```
 
-- If the view has options, the hint at the end says where to find them.
-- If one of its options is required, the view isn't run, and the hint
-  is ``Needs options: `dh object <view> --help` ``.
-- If no view shows the type, only the type is shown, as for the figure.
+If several views show the type, none is run, and the hint lists them:
 
-With `-o json`, it returns `type`, `view` and `output`: the view's
-`-o json` result, or `null` if it didn't run. For `my_fig`:
+```text
+$ dh object detail my_points
+type: example.Points
+
+Views: `dh object map my_points`, `dh object scatter my_points`
+```
+
+The hint at the end is the next command to run:
+
+- **One view that ran:** if it has options,
+  ``More options: `dh object <view> --help` ``.
+- **One view with a required option:** it isn't run, and the hint is
+  ``Needs options: `dh object <view> --help` ``.
+- **Several views:** ``Views: `dh object <view> <object-id>`, …``, with
+  `` `dh object <view> --help` `` for a view with a required option.
+- **No view:** only the type is shown, with no hint.
+
+With `-o json`, it returns `type`, `views` and `output`: the `-o json` result
+of the view that ran, which is the only one in `views`, or `null` if none ran.
+For `my_points`:
 
 ```json
 {
-  "type": "deephaven.plot.express.DeephavenFigure",
-  "view": null,
+  "type": "example.Points",
+  "views": ["map", "scatter"],
   "output": null
 }
 ```
 
 ## Object ids
 
-An object id is one of:
+An object id is a console object's name, followed by any number of
+**segments**:
 
-- **`<name>`:** the console object with that name, such as `my_dash`.
-- **`<name>/<locator>`:** an object for an object resolver plugin to find.
+```text
+<name>[/<view>:<locator>]...
+```
+
+Like a breadcrumb, each segment records one step from the named object to
+the one you want: the view whose output showed the object, and the object's
+`<locator>` in that output. For example, `my_dash/ui-dashboard:1` is object
+`1` in what `dh object ui-dashboard my_dash` shows.
 
 Given an id, `dh` resolves the object to view:
 
 - Find the named object matching `<name>`. Error if not found.
-- If the id has no `<locator>`, we have the named object and are done.
-- If the id has a `<locator>`, look for the object resolver plugin for the
-  named object's type. If there is one, pass it the named object and the
-  `<locator>`; what it returns is the resolved object. Error if there's no
-  plugin or it resolves nothing.
+- For each segment in turn, pass the current object and the `<locator>` to
+  the resolver of the segment's `<view>`. What it returns is the next object.
+  Error if the view doesn't show the current object's type, has no resolver,
+  or resolves nothing.
+- The last object is the resolved object.
 
-The `<locator>` format is defined by each object resolver plugin. An object
-view can surface locators as part of displaying the named object. For example,
-the `ui` plugin's views show dashboard objects as
-`[<view-or-type>:<locator>]`, where `<view-or-type>` is what `dh object` would
-list for that object. The table labeled `[table:1]` would have a
-`<name>/<locator>` id of `my_dash/1`. Locators are as the object is when
-opened: each run opens it fresh, and a plugin's locators can change when the
-object's code changes.
+A locator's format belongs to the plugin whose view showed it, and can't
+contain `/`. For example, the `ui` plugin's views show the objects a
+dashboard holds as `[<views-or-type>:<locator>]`, where `<views-or-type>` is
+what `dh object` would list for that object, and `[map,scatter:4]` is an
+`example.Points` with two views (see [Listing](#listing)). The table labeled
+`[table:1]` has the id `my_dash/ui-dashboard:1`.
+
+A view's ids start with the id its object was opened by, then the view's
+segment: `<opened-id>/<view>:<locator>`. So drilling down builds nested ids:
+`ui-dashboard` on `my_dash` shows `my_dash/ui-dashboard:3`, and `ui` on that
+shows `my_dash/ui-dashboard:3/ui:0`. There's no need to build ids by hand: a
+view's hint shows the start of the id, and its JSON gives each object's full
+id. Locators are as the object is when opened: each run opens
+it fresh, and a plugin's locators can change when the object's code changes.
 
 ```text
 $ dh object ui-dashboard my_dash
@@ -138,55 +171,62 @@ $ dh object ui-dashboard my_dash
         [deephaven.plot.express.DeephavenFigure:2]
   [panel] "Controls"
     [ui:3]
+  [panel] "Points"
+    [map,scatter:4]
 
-Open one: `dh object detail my_dash/<locator>`
+Open one: `dh object detail my_dash/ui-dashboard:<locator>`
 ```
 
-A `<name>/<locator>` id works anywhere a name does:
+An id with segments works anywhere a name does:
 
 ```text
-$ dh object table my_dash/1 --sort Price
+$ dh object table my_dash/ui-dashboard:1 --sort Price
 Symbol  Price   Change
 GOOG    176.85  +0.60
 AAPL    189.42  +1.20
 MSFT    411.10  -0.35
 
-$ dh object ui my_dash/3
+$ dh object ui my_dash/ui-dashboard:3
 [flex]
   [picker] "Symbol" selected="AAPL" (12 options)
   [button] "Refresh"
   [table:0] 3 rows, 2 columns
 
-Open one: `dh object detail my_dash/3/<locator>`
+Open one: `dh object detail my_dash/ui-dashboard:3/ui:<locator>`
 
-$ dh object detail my_dash/2
+$ dh object detail my_dash/ui-dashboard:2
 type: deephaven.plot.express.DeephavenFigure
 ```
 
 ## Object plugins
 
-An object plugin can provide either or both of:
+An object plugin provides:
 
-- **An object view:** a `dh object` subcommand for some object types, such as
-  `ui` for `deephaven.ui.Element`. Each type has at most one view.
-- **An object resolver:** for some object types, turns a locator into an
-  object the plugin provides. Each type has at most one resolver.
+- **Object views:** `dh object` subcommands for some object types, such as
+  `ui` for `deephaven.ui.Element`. A type can have views from several
+  plugins, each with its own name.
+- **Object resolvers,** optionally, one per view: each turns a locator its
+  view showed into an object the plugin provides. Only the plugin's own code
+  reads its locators.
 
-`dh` picks both by type (see [Object ids](#object-ids)), so a dashboard's
-resolver finds a table and `table` shows it, and neither knows about the
-other. A resolved object is the same kind of object as a named one: a table
-is a table, and a figure is a figure.
+`dh` picks each segment's resolver by the segment's view (see
+[Object ids](#object-ids)), and you pick the view to show the result by
+name, so the `ui-dashboard` resolver finds a table and `table` shows it, and
+neither knows about the other. A resolved object is the same kind of object
+as a named one: a table is a table, and a figure is a figure.
 
 | Plugin | Views | Resolver | Comes from |
 | --- | --- | --- | --- |
 | `table` | `table` for `Table` | — | Built into `dh` |
-| `ui` | `ui` for `deephaven.ui.Element`, `ui-dashboard` for `deephaven.ui.Dashboard` | For both types | Built into `dh`, until it's bundled with the `deephaven.ui` plugin |
+| `ui` | `ui` for `deephaven.ui.Element`, `ui-dashboard` for `deephaven.ui.Dashboard` | For both views | Built into `dh`, until it's bundled with the `deephaven.ui` plugin |
 
 - **Built-in plugins** load the same way as a server's, and run in the same
   sandbox.
-- **Conflicts:** a plugin that claims a type or view name a built-in has
-  isn't used at all. If two other plugins claim the same one, neither is
-  used. `dh plugin` shows why.
+- **Conflicts:** a plugin that defines a view name a built-in also defines
+  isn't used at all. If two other plugins define the same view name, neither
+  is used.
+  `dh plugin` shows why. Views of the same type with different names don't
+  conflict.
 - **Other plugins** come from the worker of the console `dh object` targets.
   Where plugins come from and how to manage them is in
   [TypeScript plugins](PLUGINS_TS.md).
@@ -198,23 +238,30 @@ What each built-in plugin shows is in [Tables](OBJECTS_TABLE.md) and
 
 | Exit | Code | Meaning | What to do |
 | --- | --- | --- | --- |
-| 2 | `usage` | Unknown view; the view doesn't show the object's type; or a locator given for a type with no resolver | Follow the hint |
-| 2 | `not_found` | No object with that name, or the resolver has no such locator | `dh object`, or the plugin's output, for what exists |
+| 2 | `usage` | Unknown view; the view doesn't show the object's type; a segment isn't `<view>:<locator>`, or its view has no resolver | Follow the hint |
+| 2 | `not_found` | No object with that name, or the resolver has no such locator | `dh object`, or the view's output, for what exists |
 
 ```text
-$ dh object ui my_dash/1
-✖ my_dash/1 is Table
-  Use `dh object table my_dash/1`.
+$ dh object ui my_dash/ui-dashboard:1
+✖ my_dash/ui-dashboard:1 is Table
+  Use `dh object table my_dash/ui-dashboard:1`.
 
-$ dh object table my_dash/2
-✖ my_dash/2 is deephaven.plot.express.DeephavenFigure
-  Use `dh object detail my_dash/2`.
+$ dh object table my_dash/ui-dashboard:2
+✖ my_dash/ui-dashboard:2 is deephaven.plot.express.DeephavenFigure
+  Use `dh object detail my_dash/ui-dashboard:2`.
 
-$ dh object table my_dash/9
+$ dh object table my_dash/ui-dashboard:9
 ✖ my_dash has no object 9
 
-$ dh object table my_tbl/1
-✖ No object resolver for my_tbl (Table)
+$ dh object table my_dash/ui:1
+✖ my_dash is deephaven.ui.Dashboard, which ui doesn't show
+  Use `my_dash/ui-dashboard:1`.
+
+$ dh object table my_tbl/table:1
+✖ The table view has no resolver
+
+$ dh object table my_dash/1
+✖ Segment `1` isn't `<view>:<locator>`
 ```
 
 Errors from a plugin's own code are listed in

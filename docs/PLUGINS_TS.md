@@ -3,13 +3,15 @@
 Plugins add commands to `dh`. There are two kinds:
 
 - **Object plugins** add ways to look at objects (see [Objects](OBJECTS.md)),
-  with either or both of:
+  with:
   - **Views:** `dh object` subcommands that show objects of some types. For
     example, the `table` plugin adds `dh object table`, and the `ui` plugin
     adds `dh object ui` and `dh object ui-dashboard`.
-  - **Resolvers:** turn a locator into an object the plugin provides.
-    For example, the `ui` plugin resolves `my_dash/1` to a table in the
-    dashboard.
+  - **Resolvers,** optionally, one per view: turn a locator the view showed
+    into an object the plugin provides. For example, in
+    `my_dash/ui-dashboard:1`, `my_dash` is a dashboard, `ui-dashboard` is the
+    `ui` plugin's view that showed it, and `1` is a locator from that view's
+    output. The view's resolver turns `1` into a table in the dashboard.
 
   An object plugin can be built into the CLI (e.g. `dh object table`) or
   bundled as part of a web plugin. The initial implementation of the `ui`
@@ -65,12 +67,12 @@ ui                                built-in  type: deephaven.ui.Dashboard  view: 
 @example/dh-dbserver@1.2.0        server    command: dbserver
 @example/js-plugin-heatmap@0.3.0  console   unsupported
     Needs dh 3.4.0 or later; this is 3.2.1.
-@example/js-plugin-charts@1.0.0   console   conflict
-    Claims deephaven.ui.Element, which the built-in ui plugin handles.
+@example/js-plugin-tables@1.0.0   console   conflict
+    Defines view table, which the built-in table plugin also defines.
 ```
 
 Each line is one thing a package adds, after the package and its source: an
-object type with its view and whether it takes
+object type with its view and whether that view has a resolver for
 [locators](OBJECTS.md#object-ids), or a command. A package that can't be used
 has one line with its state instead, and the reason below it.
 
@@ -111,9 +113,10 @@ formatted for two of them. `url` is the source's, `null` when built in:
 - **Unusable packages** stay listed on one line, with the reason below, and
   add nothing:
   - **`unsupported`:** it needs a different `dh` version.
-  - **`conflict`:** it claims a type, view name or command that another
-    plugin has. A built-in plugin keeps it; between two others, neither
-    package is used.
+  - **`conflict`:** it defines a view name or a command that another plugin
+    also defines, and the reason names which. A built-in plugin keeps it;
+    between two others, neither package is used. To use it, remove the other
+    plugin from the server.
 - **Updates:** `dh` checks the server in the background every
   `DH_PLUGIN_REFRESH` hours, after other commands, so they never wait.
   `dh object` checks the console's worker before it runs. `dh auth login` and

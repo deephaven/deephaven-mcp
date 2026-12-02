@@ -18,7 +18,7 @@ GOOG    176.85  +0.60
 ```
 
 A table reached by locator, such as one in a dashboard, is shown the same
-way: `dh object table my_dash/1`.
+way: `dh object table my_dash/ui-dashboard:1`.
 
 ## Options
 
