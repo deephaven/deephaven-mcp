@@ -1,7 +1,7 @@
 name: Release checks
 
 # Required status checks on PRs into cli-channel/release (set in its ruleset).
-# The logic is in scripts/release-check.ts, which imports nothing, so no install.
+# The logic is in scripts/release-check.ts.
 on:
   pull_request:
     branches: ["cli-channel/release"]
