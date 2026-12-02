@@ -18,6 +18,11 @@
  */
 
 const RELEASE_BRANCH = "cli-channel/release";
+/**
+ * The trunk: features land here, rc is promoted from it, and hotfixes merge
+ * back into it.
+ */
+export const TRUNK_BRANCH = "v3_rewrite";
 
 /** True for the branches a release may come from. */
 export const isReleaseSource = (ref: string): boolean =>
@@ -71,7 +76,7 @@ function checkContains(): void {
     console.error(`Commits on ${RELEASE_BRANCH} missing from this branch:`);
     console.error(missing);
     fail(
-      "Merge the hotfix into v3_rewrite, then v3_rewrite into cli-channel/rc.",
+      `Merge the hotfix into ${TRUNK_BRANCH}, then ${TRUNK_BRANCH} into cli-channel/rc.`,
     );
   }
 }
