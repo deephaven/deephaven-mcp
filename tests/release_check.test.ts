@@ -28,6 +28,20 @@ describe("[channels-pub-5] release-source", () => {
       "PRs into cli-channel/release must come from cli-channel/rc or a hotfix/* branch in this repo",
     );
   });
+  test.each([
+    ["", REPO, REPO, "usage: release-check.ts source <head-ref> <head-repo>"],
+    ["cli-channel/rc", "", REPO, "usage: release-check.ts source"],
+    ["cli-channel/rc", REPO, "", "GITHUB_REPOSITORY must be set"],
+  ])(
+    "ref %p, head repo %p, GITHUB_REPOSITORY %p fails with %p",
+    (ref, headRepo, repo, message) => {
+      const r = check(["source", ref, headRepo], ROOT, {
+        GITHUB_REPOSITORY: repo,
+      });
+      expect(r.code).toBe(1);
+      expect(r.stderr).toContain(message);
+    },
+  );
 });
 
 /**

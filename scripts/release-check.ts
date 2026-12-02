@@ -45,12 +45,11 @@ function checkSource(
   headRepo: string | undefined,
 ): void {
   const repo = process.env.GITHUB_REPOSITORY;
-  if (!repo) {
-    fail(
-      "usage: release-check.ts source <head-ref> <head-repo> (needs GITHUB_REPOSITORY)",
-    );
+  if (!headRef || !headRepo) {
+    fail("usage: release-check.ts source <head-ref> <head-repo>");
   }
-  if (!headRef || !isReleaseSource(headRef) || headRepo !== repo) {
+  if (!repo) fail("GITHUB_REPOSITORY must be set");
+  if (!isReleaseSource(headRef) || headRepo !== repo) {
     fail(
       "PRs into cli-channel/release must come from cli-channel/rc or a hotfix/* branch in this repo",
     );
@@ -58,7 +57,7 @@ function checkSource(
 }
 
 function checkContains(): void {
-  // Matches by diff (patch id), not hash, so cherry-picked fixes count.
+  // Matches by diff (patch id), not commit hash, so cherry-picked fixes count.
   const missing = run([
     "git",
     "log",
@@ -86,9 +85,9 @@ interface PullRequest {
 }
 
 function checkOrigin(sha: string | undefined): void {
+  if (!sha) fail("usage: release-check.ts origin <sha>");
   const repo = process.env.GITHUB_REPOSITORY;
-  if (!sha || !repo)
-    fail("usage: release-check.ts origin <sha> (needs GITHUB_REPOSITORY)");
+  if (!repo) fail("GITHUB_REPOSITORY must be set");
   const pulls = JSON.parse(
     run(["gh", "api", `repos/${repo}/commits/${sha}/pulls`]),
   ) as PullRequest[];
