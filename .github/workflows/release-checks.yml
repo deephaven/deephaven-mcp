@@ -29,6 +29,6 @@ jobs:
           HEAD_REPO: ${{ github.event.pull_request.head.repo.full_name }}
         run: bun scripts/release-check.ts source "$HEAD_REF" "$HEAD_REPO"
       # Runs even if release-source failed, so both problems show at once.
-      - name: "release-contains: nothing on release is missing"
+      - name: "release-contains: includes every commit already on release"
         if: ${{ !cancelled() }}
         run: bun scripts/release-check.ts contains
