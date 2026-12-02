@@ -24,8 +24,8 @@ jobs:
     # build.ts re-signs the darwin binaries with codesign, which only exists on macOS.
     runs-on: macos-latest
     timeout-minutes: 15
-    # No environment, so no deployment approval: the merge publishes. Review
-    # happens on the PR (required on cli-channel/release).
+    # The merge publishes. Review happens on the PR (required on
+    # cli-channel/release).
     permissions:
       contents: write
       pull-requests: read
