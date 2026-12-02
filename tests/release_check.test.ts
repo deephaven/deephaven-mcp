@@ -1,7 +1,13 @@
 import { describe, expect, test } from "bun:test";
 import { join } from "node:path";
 import { WINDOWS } from "./helpers.ts";
-import { fakeGh, originAndClone, ROOT, sh } from "./release_helpers.ts";
+import {
+  BASE_BRANCH,
+  fakeGh,
+  originAndClone,
+  ROOT,
+  sh,
+} from "./release_helpers.ts";
 
 const SCRIPT = join(ROOT, "scripts", "release-check.ts");
 const check = (args: string[], cwd = ROOT, env: Record<string, string> = {}) =>
@@ -15,26 +21,28 @@ describe("[channels-pub-5] release-source", () => {
     expect(source(ref).code).toBe(0);
   });
   test.each([
-    ["v3_rewrite", REPO],
-    ["feature/x", REPO],
-    ["cli-channel/alpha-bar", REPO],
-    ["hotfix", REPO],
-    ["cli-channel/rc", "fork/repo"],
-    ["hotfix/crash", "fork/repo"],
-  ])("fails %s from %s", (ref, headRepo) => {
+    [BASE_BRANCH, REPO, "skips rc"],
+    ["feature/x", REPO, "feature branch"],
+    ["cli-channel/alpha-bar", REPO, "other channel"],
+    ["hotfix", REPO, "hotfix without /<name>"],
+    ["cli-channel/rc", "fork/repo", "rc from a fork"],
+    ["hotfix/crash", "fork/repo", "hotfix from a fork"],
+  ])("fails %s from %s: %s", (ref, headRepo) => {
     const r = source(ref, headRepo);
     expect(r.code).toBe(1);
     expect(r.stderr).toContain(
       "PRs into cli-channel/release must come from cli-channel/rc or a hotfix/* branch in this repo",
     );
   });
+  const RC = "cli-channel/rc";
+  const USAGE = "usage: release-check.ts source";
   test.each([
-    ["", REPO, REPO, "usage: release-check.ts source <head-ref> <head-repo>"],
-    ["cli-channel/rc", "", REPO, "usage: release-check.ts source"],
-    ["cli-channel/rc", REPO, "", "GITHUB_REPOSITORY must be set"],
+    ["", REPO, REPO, "no ref", USAGE],
+    [RC, "", REPO, "no head repo", USAGE],
+    [RC, REPO, "", "no GITHUB_REPOSITORY", "GITHUB_REPOSITORY must be set"],
   ])(
-    "ref %p, head repo %p, GITHUB_REPOSITORY %p fails with %p",
-    (ref, headRepo, repo, message) => {
+    "fails %p, %p, GITHUB_REPOSITORY %p: %s",
+    (ref, headRepo, repo, _why, message) => {
       const r = check(["source", ref, headRepo], ROOT, {
         GITHUB_REPOSITORY: repo,
       });
@@ -45,7 +53,7 @@ describe("[channels-pub-5] release-source", () => {
 });
 
 /**
- * v3_rewrite → rc → release with merge commits, then a hotfix into release.
+ * Base branch → rc → release with merge commits, then a hotfix into release.
  * Returns helpers to run `release-contains` from rc's point of view.
  */
 async function releasedWithHotfix() {
@@ -54,13 +62,13 @@ async function releasedWithHotfix() {
   const merge = (branch: string) =>
     git(work, "merge", "-q", "--no-ff", "-m", `Merge ${branch}`, branch);
   git(work, "checkout", "-q", "-b", "cli-channel/release");
-  git(work, "checkout", "-q", "v3_rewrite");
+  git(work, "checkout", "-q", BASE_BRANCH);
   await commit("feature.txt", "feature\n");
   git(work, "checkout", "-q", "-b", "cli-channel/rc");
   git(work, "checkout", "-q", "cli-channel/release");
   merge("cli-channel/rc");
-  // The hotfix starts from the released v3_rewrite commit.
-  const base = git(work, "merge-base", "cli-channel/release", "v3_rewrite");
+  // The hotfix starts from the released base-branch commit.
+  const base = git(work, "merge-base", "cli-channel/release", BASE_BRANCH);
   git(work, "checkout", "-q", "-b", "hotfix/crash", base);
   await commit("fix.txt", "fix\n");
   git(work, "checkout", "-q", "cli-channel/release");
@@ -70,7 +78,7 @@ async function releasedWithHotfix() {
     "push",
     "-q",
     "origin",
-    "v3_rewrite",
+    BASE_BRANCH,
     "cli-channel/rc",
     "cli-channel/release",
   );
@@ -84,7 +92,7 @@ async function releasedWithHotfix() {
 }
 
 describe.skipIf(WINDOWS)("[channels-pub-5] release-contains", () => {
-  test("fails until the hotfix reaches rc through v3_rewrite, then passes", async () => {
+  test("fails until the hotfix reaches rc through the base branch, then passes", async () => {
     const { work, git, commit, merge, containsFromRc } =
       await releasedWithHotfix();
 
@@ -95,15 +103,15 @@ describe.skipIf(WINDOWS)("[channels-pub-5] release-contains", () => {
       "Merge the hotfix into v3_rewrite, then v3_rewrite into cli-channel/rc.",
     );
 
-    git(work, "checkout", "-q", "v3_rewrite");
+    git(work, "checkout", "-q", BASE_BRANCH);
     await commit("more.txt", "more\n");
     merge("hotfix/crash");
     git(work, "checkout", "-q", "cli-channel/rc");
-    merge("v3_rewrite");
+    merge(BASE_BRANCH);
     expect(containsFromRc().code).toBe(0);
   });
 
-  test("a second hotfix fails until the first reaches v3_rewrite", async () => {
+  test("a second hotfix fails until the first reaches the base branch", async () => {
     const { work, git, commit, merge } = await releasedWithHotfix();
     const containsFrom = (branch: string) => {
       git(work, "checkout", "-q", branch);
@@ -111,7 +119,7 @@ describe.skipIf(WINDOWS)("[channels-pub-5] release-contains", () => {
       return check(["contains"], work);
     };
     const branchHotfix = async (name: string) => {
-      const base = git(work, "merge-base", "cli-channel/release", "v3_rewrite");
+      const base = git(work, "merge-base", "cli-channel/release", BASE_BRANCH);
       git(work, "checkout", "-q", "-b", name, base);
       await commit(`${name.replace("/", "-")}.txt`, "fix\n");
     };
@@ -120,9 +128,9 @@ describe.skipIf(WINDOWS)("[channels-pub-5] release-contains", () => {
     await branchHotfix("hotfix/early");
     expect(containsFrom("hotfix/early").code).toBe(1);
 
-    git(work, "checkout", "-q", "v3_rewrite");
+    git(work, "checkout", "-q", BASE_BRANCH);
     merge("hotfix/crash");
-    git(work, "push", "-q", "origin", "v3_rewrite");
+    git(work, "push", "-q", "origin", BASE_BRANCH);
     await branchHotfix("hotfix/late");
     expect(containsFrom("hotfix/late").code).toBe(0);
   });
@@ -135,15 +143,15 @@ describe.skipIf(WINDOWS)("[channels-pub-5] release-contains", () => {
   });
 
   // Why channel branches take merge commits only: a squash hides the fix.
-  test("a squashed v3_rewrite → rc merge fails even with the fix present", async () => {
+  test("a squashed base branch → rc merge fails even with the fix present", async () => {
     const { work, git, commit, merge, containsFromRc } =
       await releasedWithHotfix();
-    git(work, "checkout", "-q", "v3_rewrite");
+    git(work, "checkout", "-q", BASE_BRANCH);
     await commit("more.txt", "more\n");
     merge("hotfix/crash");
     git(work, "checkout", "-q", "cli-channel/rc");
-    git(work, "merge", "-q", "--squash", "v3_rewrite");
-    git(work, "commit", "-q", "-m", "Squash v3_rewrite");
+    git(work, "merge", "-q", "--squash", BASE_BRANCH);
+    git(work, "commit", "-q", "-m", "Squash base branch");
     expect(sh(["git", "show", "HEAD:fix.txt"], work).stdout).toBe("fix\n");
     expect(containsFromRc().code).toBe(1);
   });
@@ -184,7 +192,7 @@ describe.skipIf(WINDOWS)("[channels-pub-4] release origin", () => {
     ["an unmerged PR", [pr("cli-channel/rc", { merged_at: null })]],
     [
       "a PR into another branch",
-      [pr("cli-channel/rc", { base: { ref: "v3_rewrite" } })],
+      [pr("cli-channel/rc", { base: { ref: BASE_BRANCH } })],
     ],
     [
       "a PR whose merge is another commit",

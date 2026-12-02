@@ -4,6 +4,8 @@ import { delimiter, join, resolve } from "node:path";
 import { tempDir } from "./helpers.ts";
 
 export const ROOT = resolve(import.meta.dir, "..");
+/** The branch rc is promoted from and hotfixes merge back into. */
+export const BASE_BRANCH = "some-base-branch";
 
 /** Git with no user or system config, and a fixed identity. */
 export function gitEnv(home: string): Record<string, string> {
@@ -46,7 +48,7 @@ export function sh(
   };
 }
 
-/** A bare `origin` and a clone of it, on branch `v3_rewrite`, with one commit. */
+/** A bare `origin` and a clone of it, on `BASE_BRANCH`, with one commit. */
 export async function originAndClone() {
   const tmp = await tempDir("dh-release-");
   const home = join(tmp, "home");
@@ -59,13 +61,13 @@ export async function originAndClone() {
     if (r.code !== 0) throw new Error(`git ${args.join(" ")}: ${r.stderr}`);
     return r.stdout.trim();
   };
-  git(tmp, "init", "-q", "--bare", "-b", "v3_rewrite", origin);
+  git(tmp, "init", "-q", "--bare", "-b", BASE_BRANCH, origin);
   git(tmp, "clone", "-q", origin, work);
-  git(work, "checkout", "-q", "-b", "v3_rewrite");
+  git(work, "checkout", "-q", "-b", BASE_BRANCH);
   await writeFile(join(work, "file.txt"), "base\n");
   git(work, "add", ".");
   git(work, "commit", "-q", "-m", "base");
-  git(work, "push", "-q", "origin", "v3_rewrite");
+  git(work, "push", "-q", "origin", BASE_BRANCH);
   /** Commits a change to `name` on the current branch; returns its sha. */
   const commit = async (name: string, text: string, message = name) => {
     await writeFile(join(work, name), text);
