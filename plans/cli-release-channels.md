@@ -173,9 +173,11 @@ Notes:
   6. `bun run publish "$TAG" dist` with `GH_TOKEN: ${{ github.token }}`.
 
 **`.github/workflows/release-checks.yml`** (new): on `pull_request` to
-`cli-channel/release`, two jobs whose names are the required-check names. Both
-run `scripts/release-check.ts`, which imports nothing, so the jobs only set up
-Bun (no `bun install`); the workflow in `release.yml` uses it too:
+`cli-channel/release`, one job, `release-pr`, whose name is the required check.
+It checks out the PR head with `fetch-depth: 0` and sets up Bun (no
+`bun install`: `scripts/release-check.ts` imports nothing; `release.yml` uses it
+too), then runs two steps. `release-contains` has `if: ${{ !cancelled() }}`, so
+it runs even when `release-source` fails:
 
 - `release-source`: `bun scripts/release-check.ts source "$HEAD_REF" "$HEAD_REPO"`
   with `github.head_ref` and `github.event.pull_request.head.repo.full_name`;
@@ -184,8 +186,7 @@ Bun (no `bun install`); the workflow in `release.yml` uses it too:
   cli-channel/release must come from cli-channel/rc or a hotfix/* branch in
   this repo`. Comparing with `GITHUB_REPOSITORY` rather than a fixed name keeps
   the check working on a fork, for PRs within that fork.
-- `release-contains`: checkout the PR head with `fetch-depth: 0`, then
-  `bun scripts/release-check.ts contains`, which runs
+- `release-contains`: `bun scripts/release-check.ts contains`, which runs
 
   ```sh
   git log --no-merges --cherry-pick --right-only --format='%h %s' HEAD...origin/cli-channel/release
@@ -353,8 +354,7 @@ only to a fork.
   a pull request with 0 approvals and allow only merge commits (no squash or
   rebase).
 - Branch ruleset on `cli-channel/release`: require a pull request with an
-  approving review, and require the checks `release-source` and
-  `release-contains`.
+  approving review, and require the `release-pr` check.
 - Tag ruleset on `cli-v*`: block updates and deletion.
 - Tag ruleset on `cli-channel-*`: block updates and deletion, with GitHub
   Actions as the only bypass actor. Verify on a fork that the workflow can

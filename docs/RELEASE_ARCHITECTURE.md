@@ -291,8 +291,8 @@ Patch bumps are automatic. For a minor or major bump, a PR sets `version` in `pa
 | --- | --- |
 | Channels only move forward | Branch ruleset on `cli-channel/**`: no force-push, no deletion |
 | Who can publish | Standard repo permissions: anyone with write access can merge into a channel branch, including creating an `alpha-<id>` one |
-| `release` only takes a reviewed PR from `rc` or a hotfix | Ruleset on `cli-channel/release`: an approving review is required, and it's the sign-off. Required status check `release-source`: the PR must come from this repo's `cli-channel/rc` or a `hotfix/*` branch, not a fork's. The release workflow: publishes only if the pushed commit is the merge of such a PR, so a stray direct push never reaches users |
-| A release never leaves out a released commit | Required status check `release-contains` |
+| `release` only takes a reviewed PR from `rc` or a hotfix | Ruleset on `cli-channel/release`: an approving review is required, and it's the sign-off. Required status check `release-pr`, step `release-source`: the PR must come from this repo's `cli-channel/rc` or a `hotfix/*` branch, not a fork's. The release workflow: publishes only if the pushed commit is the merge of such a PR, so a stray direct push never reaches users |
+| A release never leaves out a released commit | Required status check `release-pr`, step `release-contains` |
 | Channel branches keep their history | Branch ruleset on `cli-channel/**`: changes go through a PR (no approval needed outside `release`) merged with a merge commit, never squash or rebase. The source branch stays an ancestor, so each merge's diff shows only what's new and `release-contains` can find hotfixes. Feature PRs into `v3_rewrite` still squash |
 | Version tags never change | Tag ruleset on `cli-v*`: no update, no deletion |
 | Only CI moves channel tags | Tag ruleset on `cli-channel-*`: no update or deletion, except by the release workflow |

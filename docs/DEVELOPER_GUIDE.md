@@ -76,7 +76,7 @@ publish creates, is in [Release architecture](RELEASE_ARCHITECTURE.md).
   merge it with a merge commit. PRs into every `cli-channel/*` branch use merge
   commits, never squash.
 - **Release:** open a PR from `cli-channel/rc` into `cli-channel/release`. The
-  `release-source` and `release-contains` checks must pass; merging publishes.
+  `release-pr` check must pass; merging publishes.
 - **Experiment:** push a new `cli-channel/alpha-<id>` branch to create the
   channel, then merge a feature branch into it with a PR.
 - **Hotfix:** follow [Hotfixes](RELEASE_ARCHITECTURE.md#hotfixes).
@@ -115,8 +115,7 @@ Done once by a repo admin:
   a pull request with 0 approvals and allow only merge commits (no squash or
   rebase).
 - Branch ruleset on `cli-channel/release`: require a pull request with an
-  approving review, and require the checks `release-source` and
-  `release-contains`.
+  approving review, and require the `release-pr` check.
 - Tag ruleset on `cli-v*`: block updates and deletion.
 - Tag ruleset on `cli-channel-*`: block updates and deletion, with GitHub Actions
   as the only bypass actor.
