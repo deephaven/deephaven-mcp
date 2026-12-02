@@ -425,9 +425,9 @@ name, so `bun test -t channels-<pr>` runs them all.
      next to `rc.1` on the Releases page. This proves the `cli-channel-*` tag
      ruleset lets the workflow move the tag; if the push is rejected, switch
      that step to a GitHub App token (see Repo setup).
-  3. PR `cli-channel/rc` → `cli-channel/release`: both checks pass; merge
-     → `cli-v<x>` released with no deployment approval, `cli-channel-release`
-     carries the install scripts.
+  3. PR `cli-channel/rc` → `cli-channel/release`: the `release-pr` check
+     passes; merge → `cli-v<x>` released, `cli-channel-release` carries the
+     install scripts.
   4. A PR from any other branch, or from another repo's `cli-channel/rc`,
      fails `release-source`. A hotfix PR into
      release passes; the next rc PR fails `release-contains` until the fix is
