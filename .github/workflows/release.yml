@@ -16,13 +16,19 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # macOS jobs can wait a long time for a hosted runner, or be cancelled when
+  # none is free, so publishing doesn't depend on them. The repo ruleset
+  # requires the macOS tests to pass before a PR can merge into
+  # cli-channel/release, so no production release skips them (see Repo setup
+  # in docs/DEVELOPER_GUIDE.md).
   ci:
     uses: ./.github/workflows/ci.yml
+    with:
+      skip-macos: true
 
   release:
     needs: ci
-    # build.ts re-signs the darwin binaries with codesign, which only exists on macOS.
-    runs-on: macos-latest
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     # The merge publishes. Review happens on the PR (required on
     # cli-channel/release).
@@ -40,6 +46,19 @@ jobs:
         with:
           bun-version-file: package.json
       - run: bun install --frozen-lockfile
+      # build.ts re-signs the darwin binaries; using rcodesign avoids depending on
+      # a macOS runner.
+      - name: Install rcodesign
+        env:
+          VERSION: "0.29.0"
+          SHA256: dbe85cedd8ee4217b64e9a0e4c2aef92ab8bcaaa41f20bde99781ff02e600002
+        run: |
+          name="apple-codesign-$VERSION-x86_64-unknown-linux-musl"
+          curl -fsSL -o "$RUNNER_TEMP/$name.tar.gz" \
+            "https://github.com/indygreg/apple-platform-rs/releases/download/apple-codesign%2F$VERSION/$name.tar.gz"
+          echo "$SHA256  $RUNNER_TEMP/$name.tar.gz" | sha256sum -c -
+          tar -xzf "$RUNNER_TEMP/$name.tar.gz" -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/$name" >> "$GITHUB_PATH"
       # The PR checks only run on PRs, and bypassing the ruleset skips them; this
       # keeps an accidental direct push to release from publishing.
       - name: Release comes from a merged rc or hotfix PR

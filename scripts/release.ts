@@ -8,7 +8,7 @@ import { join, resolve } from "node:path";
 import pkg from "../package.json" with { type: "json" };
 import { parseTag } from "../src/channel.ts";
 import { releasesUrl } from "../src/updater.ts";
-import { build, TARGETS } from "./build.ts";
+import { build, darwinSigner, TARGETS } from "./build.ts";
 
 const ROOT = resolve(import.meta.dir, "..");
 const [tag, out] = process.argv.slice(2);
@@ -20,8 +20,10 @@ if (!parsed) {
   console.error(`Not a CLI release tag: ${tag ?? "(none)"}`);
   process.exit(1);
 }
-if (process.platform !== "darwin") {
-  console.error("Release on macOS: the darwin binaries must be re-signed.");
+if (!darwinSigner()) {
+  console.error(
+    "The darwin binaries must be re-signed: run on macOS, or put rcodesign on PATH.",
+  );
   process.exit(1);
 }
 

@@ -149,13 +149,22 @@ Notes:
 - `concurrency: { group: "cli-release-${{ github.ref }}", cancel-in-progress: false }`.
   GitHub keeps only the newest pending run per group and cancels older pending
   ones, which is what we want: the newest commit is the one that should publish.
-- Jobs: `ci` (reuse `ci.yml`), then `release` on `macos-latest` (darwin
-  codesign), `timeout-minutes: 15`, `permissions: { contents: write,
+- Jobs: `ci` (reuse `ci.yml` with `skip-macos: true`), then `release` on
+  `ubuntu-latest`, `timeout-minutes: 15`, `permissions: { contents: write,
   pull-requests: read }`. No `environment`: the job publishes as soon as the
   merge lands, with no deployment approval. Review happens on the PR (required
   on `release`).
+- `ci.yml` gets a `workflow_call` input `skip-macos` (boolean, default
+  `false`) that drops `macos-latest` from the `test` matrix. Gotcha: on
+  `pull_request` and `push`, `inputs` is empty, and `null == false` is true in
+  expressions, so test the input's truthiness (`inputs.skip-macos && …`), never
+  `== false`.
 - Steps:
   1. Checkout with `fetch-depth: 0` (all tags) and `persist-credentials: false`.
+     Then install `rcodesign` 0.29.0 (`apple-codesign-0.29.0-x86_64-unknown-linux-musl.tar.gz`
+     from `indygreg/apple-platform-rs`, SHA-256 checked) onto `PATH`:
+     `build.ts` signs the darwin binaries with `codesign` on macOS and
+     `rcodesign sign` elsewhere, and `release.ts` fails if neither is there.
   2. Only on `cli-channel/release`, before anything is built or published:
      `bun scripts/release-check.ts origin "$GITHUB_SHA"`
      (`GH_TOKEN: ${{ github.token }}`). It reads
@@ -352,9 +361,11 @@ only to a fork.
 - Create `cli-channel/release` and `cli-channel/rc` from `v3_rewrite`.
 - Branch ruleset on `cli-channel/**`: block force pushes and deletion; require
   a pull request with 0 approvals and allow only merge commits (no squash or
-  rebase).
+  rebase); require the checks `check`, `test (ubuntu-latest)` and
+  `test (windows-latest)`.
 - Branch ruleset on `cli-channel/release`: require a pull request with an
-  approving review, and require the `release-pr` check.
+  approving review, and require the checks `release-pr` and
+  `test (macos-latest)`.
 - Tag ruleset on `cli-v*`: block updates and deletion.
 - Tag ruleset on `cli-channel-*`: block updates and deletion, with GitHub
   Actions as the only bypass actor. Verify on a fork that the workflow can
@@ -426,8 +437,10 @@ name, so `bun test -t channels-<pr>` runs them all.
      ruleset lets the workflow move the tag; if the push is rejected, switch
      that step to a GitHub App token (see Repo setup).
   3. PR `cli-channel/rc` → `cli-channel/release`: the `release-pr` check
-     passes; merge → `cli-v<x>` released, `cli-channel-release` carries the
-     install scripts.
+     passes, and the PR can't merge until `test (macos-latest)` passes;
+     merge → `cli-v<x>` released, `cli-channel-release` carries the install
+     scripts. On a Mac, its `darwin-x64` and `darwin-arm64` binaries pass
+     `codesign -v` and run `--version`.
   4. A PR from any other branch, or from another repo's `cli-channel/rc`,
      fails `release-source`. A hotfix PR into
      release passes; the next rc PR fails `release-contains` until the fix is
@@ -437,6 +450,9 @@ name, so `bun test -t channels-<pr>` runs them all.
   5. An admin's direct push to `cli-channel/release` fails the release job's
      PR check and publishes nothing.
   6. The repo's `releases/latest` never changes.
+  7. An rc PR merges, and publishes, with `test (macos-latest)` still pending
+     or failed. Pushing a new `cli-channel/alpha-<id>` branch publishes only
+     after its `ci` job's Linux and Windows tests pass.
 - [x] **channels-pub-8** The docs match the implementation.
 - [ ] **channels-pub-9** `bun run check` passes; `bun test` passes on Linux,
       macOS and Windows.

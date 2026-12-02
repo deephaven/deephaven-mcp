@@ -31,14 +31,30 @@ async function exec(cmd: string[]): Promise<void> {
   if ((await proc.exited) !== 0) throw new Error(`${cmd[0]} failed: ${cmd}`);
 }
 
+/**
+ * The command that ad-hoc signs a darwin binary here: codesign on macOS,
+ * rcodesign (apple-codesign) elsewhere, or undefined if neither is available.
+ */
+export function darwinSigner(): ((file: string) => string[]) | undefined {
+  if (process.platform === "darwin") {
+    return (file) => ["codesign", "--force", "--sign", "-", file];
+  }
+  // Without a key, rcodesign signs ad hoc and replaces any existing signature.
+  if (Bun.which("rcodesign")) return (file) => ["rcodesign", "sign", file];
+  return undefined;
+}
+
 // Bun appends the app to its own signed runtime, which invalidates that
-// signature for darwin-x64 (macOS may kill it at launch); codesign is macOS-only.
+// signature for darwin-x64 (macOS may kill it at launch).
 async function adhocSign(file: string): Promise<void> {
-  if (process.platform !== "darwin") {
-    console.warn(`warning: ${file} not re-signed; codesign needs macOS`);
+  const signer = darwinSigner();
+  if (!signer) {
+    console.warn(
+      `warning: ${file} not re-signed; needs codesign (macOS) or rcodesign`,
+    );
     return;
   }
-  await exec(["codesign", "--force", "--sign", "-", file]);
+  await exec(signer(file));
 }
 
 export interface BuildOptions {

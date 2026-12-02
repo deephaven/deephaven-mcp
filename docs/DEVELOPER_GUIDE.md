@@ -19,7 +19,9 @@ bun run check            # Biome format + lint, and tsc type-check
 ```
 
 CI (`.github/workflows/ci.yml`) runs `check` on Ubuntu and `test` on Ubuntu,
-macOS and Windows for every pull request and push to `main`.
+macOS and Windows for every pull request and push to `main` or `v3_rewrite`.
+Each publish runs it again without macOS: macOS jobs can wait a long time for a
+hosted runner, or be cancelled when none is free.
 
 ## How auto-update works
 
@@ -76,7 +78,7 @@ publish creates, is in [Release architecture](RELEASE_ARCHITECTURE.md).
   merge it with a merge commit. PRs into every `cli-channel/*` branch use merge
   commits, never squash.
 - **Release:** open a PR from `cli-channel/rc` into `cli-channel/release`. The
-  `release-pr` check must pass; merging publishes.
+  `release-pr` check and the macOS tests must pass; merging publishes.
 - **Experiment:** push a new `cli-channel/alpha-<id>` branch to create the
   channel, then merge a feature branch into it with a PR.
 - **Hotfix:** follow [Hotfixes](RELEASE_ARCHITECTURE.md#hotfixes).
@@ -113,12 +115,26 @@ Done once by a repo admin:
 - Create `cli-channel/release` and `cli-channel/rc` from `v3_rewrite`.
 - Branch ruleset on `cli-channel/**`: block force pushes and deletion; require
   a pull request with 0 approvals and allow only merge commits (no squash or
-  rebase).
+  rebase); require the checks `check`, `test (ubuntu-latest)` and
+  `test (windows-latest)`.
 - Branch ruleset on `cli-channel/release`: require a pull request with an
-  approving review, and require the `release-pr` check.
+  approving review, and require the checks `release-pr` and
+  `test (macos-latest)`.
 - Tag ruleset on `cli-v*`: block updates and deletion.
 - Tag ruleset on `cli-channel-*`: block updates and deletion, with GitHub Actions
   as the only bypass actor.
+
+### Moving the trunk
+
+The trunk, where features land and `rc` is promoted from, is `v3_rewrite` for
+now. When it moves to `main`:
+
+- Set `TRUNK_BRANCH` in `scripts/release-check.ts` to `main`. It names the
+  trunk in the `release-contains` hint, and the tests use it.
+- Remove `v3_rewrite` from the `push` branches in `.github/workflows/ci.yml`.
+- Replace `v3_rewrite` in `docs/DEVELOPER_GUIDE.md` and
+  `docs/RELEASE_ARCHITECTURE.md`, and remove this section.
+  `git grep v3_rewrite` should then find nothing outside `plans/`.
 
 ### Testing on a fork
 
