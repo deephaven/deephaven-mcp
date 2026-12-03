@@ -82,7 +82,7 @@ const root = new Command()
     styleSubcommandTerm: blue,
     styleArgumentTerm: blue,
     // Show the version under "Usage:"; it matters because the CLI updates itself.
-    // Off the release channel, also the channel and its config folder.
+    // On non-release builds, add the channel and its config folder.
     formatHelp(cmd, helper) {
       const [usage = "", ...rest] = Help.prototype.formatHelp
         .call(helper, cmd, helper)

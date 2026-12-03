@@ -1,5 +1,4 @@
 import { createHash } from "node:crypto";
-import { writeSync } from "node:fs";
 import { chmod, rename, rm, writeFile } from "node:fs/promises";
 import { valid } from "semver";
 import { DEV_CHANNEL } from "./channel.ts";
@@ -10,6 +9,7 @@ import {
   withMetaLock,
 } from "./install-meta.ts";
 import { isTrustedSource } from "./net.ts";
+import { debug, err } from "./output.ts";
 import { BIN, CHANNEL, REPOSITORY, STANDALONE, VERSION } from "./version.ts";
 
 export const releasesUrl = (repository: string): string =>
@@ -46,7 +46,7 @@ export interface Manifest {
   binaries: Record<string, { url: string; sha256: string }>;
 }
 
-/** A non-2xx response; `status` lets callers tell "not published" from other failures. */
+/** A non-2xx response; callers check `status` for 404, which means "not published". */
 export class HttpError extends Error {
   constructor(
     readonly status: number,
@@ -129,13 +129,12 @@ function intervalMs(): number {
 }
 
 /** Records a check attempt in the install metadata; returns false if the last one was too recent. */
-async function claimCheck(lastUpdateCheck: unknown): Promise<boolean> {
-  const last =
-    typeof lastUpdateCheck === "string" ? Date.parse(lastUpdateCheck) : NaN;
-  const elapsed = Date.now() - last;
+async function claimCheck(lastUpdateCheck?: string): Promise<boolean> {
+  // A missing or unparseable time is NaN, so the check is due.
+  const elapsed = Date.now() - Date.parse(lastUpdateCheck ?? "");
   if (elapsed >= 0 && elapsed < intervalMs()) return false;
   // Written before fetching so failed or slow checks are throttled too.
-  // Skipped if another dh holds the lock; the check goes ahead regardless.
+  // If another dh holds the lock, the time isn't saved but the check still runs.
   await updateMeta(
     { lastUpdateCheck: new Date().toISOString() },
     { wait: false },
@@ -158,9 +157,9 @@ export async function fetchManifest(
 }
 
 /**
- * Downloads and verifies `manifest`'s build for this platform if its version
- * differs from this one, higher or lower. Returns the binary, or undefined if
- * the version is the same. Changes nothing on disk.
+ * Downloads `manifest`'s build for this platform and verifies its SHA-256, when
+ * its version differs from this build's (higher or lower). Returns the binary,
+ * or undefined when the version is the same. The caller swaps it in.
  */
 export async function download(
   manifest: Manifest,
@@ -202,12 +201,14 @@ export async function autoUpdate(): Promise<void> {
   const channel = followedChannel(meta);
   const url = manifestUrl(channel);
   const manifest = await fetchManifest(url);
-  // A build only for other platforms isn't an error for this one.
+  // Stay on this build when the channel has none for this platform.
   if (!manifest.binaries[PLATFORM]) return;
   const binary = await download(manifest, url);
   if (!binary) return;
-  // Re-checked under the lock: a concurrent `dh channel use` may have switched
-  // channels (and builds) during the download. Busy lock: skip, retry next check.
+  // Swap under the dh.meta lock, and only if the install still follows the
+  // channel this manifest came from: a `dh channel use` in another terminal may
+  // have switched it during the download. A busy lock means another dh is
+  // swapping or saving; the next check tries again.
   const swapped = await withMetaLock(
     async () => {
       const now = followedChannel(await readMeta());
@@ -220,12 +221,5 @@ export async function autoUpdate(): Promise<void> {
     },
     { wait: false },
   );
-  // Not console: it is silenced while the Deephaven client libraries run.
-  if (swapped) {
-    writeSync(2, `Updated ${BIN} ${VERSION} → ${manifest.version}\n`);
-  }
-}
-
-function debug(text: string): void {
-  if (process.env.DH_DEBUG) writeSync(2, `${BIN}: ${text}\n`);
+  if (swapped) err(`Updated ${BIN} ${VERSION} → ${manifest.version}`);
 }
