@@ -6,6 +6,7 @@ import {
   download,
   fetchManifest,
   HttpError,
+  type Manifest,
   manifestUrl,
   replaceExecutable,
 } from "../../updater.ts";
@@ -37,9 +38,10 @@ export const use = defineCommand({
       );
     }
 
-    // Before saving anything, so a typo leaves the install as it was.
+    // Check the channel and download its build before saving anything, so a
+    // typo or a failed download leaves the install as it was.
     const url = manifestUrl(channel);
-    let manifest: Awaited<ReturnType<typeof fetchManifest>>;
+    let manifest: Manifest;
     try {
       manifest = await fetchManifest(url, ctx.signal);
     } catch (e) {
@@ -59,7 +61,6 @@ export const use = defineCommand({
       );
     }
 
-    // Downloaded before saving anything, so a failure leaves the install as it was.
     let binary: Uint8Array | undefined;
     try {
       binary = await download(manifest, url, ctx.signal);
@@ -72,8 +73,8 @@ export const use = defineCommand({
         reasonOf(e),
       );
     }
-    // Together under the lock, so the build always matches the saved channel.
-    // Swapped first: if that fails, the channel isn't saved either.
+    // Swap the build, then save the channel, both under the dh.meta lock, so the
+    // installed build always belongs to the saved channel.
     await withMetaLock(
       async () => {
         if (binary) await replaceExecutable(binary);

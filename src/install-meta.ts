@@ -3,11 +3,10 @@
  * `dh.exe.meta`), a JSON object of install-level data. The install scripts
  * write it too, so its format is a contract with them.
  */
-import { writeSync } from "node:fs";
 import { readFile, rename, rm, writeFile } from "node:fs/promises";
 import { tryWithFileLock, withFileLock } from "./actions/auth/lock.ts";
 import { isChannel, RELEASE_CHANNEL } from "./channel.ts";
-import { BIN } from "./version.ts";
+import { debug } from "./output.ts";
 
 /** What the CLI reads from the file; unknown keys are kept on every write. */
 export interface InstallMeta {
@@ -41,11 +40,6 @@ export async function withMetaLock<T>(
   }));
   if (!result) debug(`${lock} is busy; skipping`);
   return result?.value;
-}
-
-function debug(text: string): void {
-  // Not console: it is silenced while the Deephaven client libraries run.
-  if (process.env.DH_DEBUG) writeSync(2, `${BIN}: ${text}\n`);
 }
 
 /**
