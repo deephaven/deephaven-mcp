@@ -426,7 +426,7 @@ name, so `bun test -t channels-<pr>` runs them all.
       `DH_CHANNEL` picks the channel and is saved in `dh.meta`; an unpublished
       channel fails with `no channel`; an invalid name or `dev` fails before any
       download; `DH_INSTALL_VERSION` accepts `3.1.1`, `v3.1.1` and `cli-v3.1.1`.
-- [ ] **channels-pub-7** (Manual) Publishing works end to end on a fork with the
+- [x] **channels-pub-7** (Manual) Publishing works end to end on a fork with the
       repo setup applied, with every PR made within the fork (GitHub's new-PR
       page defaults the base to the upstream repo; switch it to the fork):
   1. Merge a PR into `cli-channel/rc` → `cli-v<x>-rc.0` released as a
@@ -442,15 +442,21 @@ name, so `bun test -t channels-<pr>` runs them all.
   4. A PR from any other branch, or from another repo's `cli-channel/rc`,
      fails `release-source`. A hotfix PR into
      release passes; the next rc PR fails `release-contains` until the fix is
-     merged into `v3_rewrite` and then `rc`. A second hotfix branched before
-     the first reached `v3_rewrite` fails `release-contains`; branched after,
-     it passes.
+     merged into `v3_rewrite` (with a merge commit, not a squash) and then
+     `rc`. A second hotfix branched before the first reached `v3_rewrite`
+     fails `release-contains`; branched after, from the `merge-base` in
+     Hotfixes step 1, it passes.
   5. An admin's direct push to `cli-channel/release` fails the release job's
      PR check and publishes nothing.
   6. The repo's `releases/latest` never changes.
   7. An rc PR merges, and publishes, with `test (macos-latest)` still pending
      or failed. Pushing a new `cli-channel/alpha-<id>` branch publishes only
      after its `ci` job's Linux and Windows tests pass.
+
+  Done on `bmingles-org/deephaven-mcp`. Not run there: step 4's PR from another
+  repo's `cli-channel/rc` (covered by `release_check.test.ts`), and a release
+  PR unblocked by a passing macOS check (free forks get no macOS runners; the
+  block itself was shown, and upstream CI runs macOS).
 - [x] **channels-pub-8** The docs match the implementation.
 - [ ] **channels-pub-9** `bun run check` passes; `bun test` passes on Linux,
       macOS and Windows.
