@@ -588,16 +588,6 @@ test("[channels-cli-1] [channels-cli-2] dh installed with the install script upd
     const tampered = await run(exe, [], now);
     expect(tampered.stderr).toContain("Checksum mismatch");
     expect(await version()).toContain(VERSION);
-    // A failed download in dh channel use saves nothing.
-    const metaBeforeUse = await readFile(`${exe}.meta`, "utf8");
-    const failedUse = await run(exe, ["channel", "use", "rc", "-o", "json"], {
-      ...env,
-      DH_AUTO_UPDATE: "off",
-    });
-    expect(failedUse.success).toBe(false);
-    expect(failedUse.stderr).toContain('"code":"server_unreachable"');
-    expect(await readFile(`${exe}.meta`, "utf8")).toBe(metaBeforeUse);
-    expect(await version()).toContain(VERSION);
     await writeFile(asset, good);
 
     const first = await run(exe, [], now);
@@ -622,41 +612,14 @@ test("[channels-cli-1] [channels-cli-2] dh installed with the install script upd
     expect(await readFile(devExe)).toEqual(devBefore);
     expect(await stat(`${devExe}.meta`).catch(() => null)).toBeNull();
 
-    // Not on the channel: dh channel use fails and saves nothing.
-    const meta = `${exe}.meta`;
-    const metaBefore = await readFile(meta, "utf8");
-    const missing = await run(exe, ["channel", "use", "nope", "-o", "json"], {
-      ...env,
-      DH_UPDATE_URL: `${repo}/releases/download/cli-channel-nope/manifest.json`,
-    });
-    expect(missing.success).toBe(false);
-    expect(missing.stderr).toContain('"code":"channel_not_found"');
-    expect(await readFile(meta, "utf8")).toBe(metaBefore);
+    // dh channel use reads only the channel's own GitHub release, which this
+    // fake GitHub can't stand in for; channel_list.test.ts covers it.
 
     // Versions only need to differ: the channel moving back installs the older build.
     await publishChannel(`cli-v${VERSION}`);
-    const switched = ok(
-      await run(exe, ["channel", "use", "rc", "-o", "json"], {
-        ...env,
-        DH_AUTO_UPDATE: "off",
-      }),
-    );
-    expect(JSON.parse(switched.stdout)).toEqual({
-      channel: "rc",
-      from: NEXT,
-      to: VERSION,
-    });
-    expect(JSON.parse(await readFile(meta, "utf8")).channel).toBe("rc");
+    const back = await run(exe, [], now);
+    expect(back.stderr).toContain(`Updated ${BIN} ${NEXT} → ${VERSION}`);
     expect(await version()).toContain(VERSION);
-    // dh channel's output (and its check of the real channel manifests, which
-    // DH_UPDATE_URL doesn't redirect) is covered in channel_list.test.ts.
-    const again = ok(
-      await run(exe, ["channel", "use", "rc"], {
-        ...env,
-        DH_AUTO_UPDATE: "off",
-      }),
-    ).stdout;
-    expect(again).toBe(`✔ Following rc\n  Already on ${VERSION}\n`);
 
     await publishChannel(tag);
     const forward = await run(exe, [], now);

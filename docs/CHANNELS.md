@@ -37,7 +37,8 @@ can't be checked shows `?`, with a note naming it. The command still succeeds.
 `dh channel use` checks the channel and downloads its build before saving
 anything, so a misspelled or unpublished channel, or a failed download, leaves
 the install as it was. `dh channel use release`
-switches back to the default.
+switches back to the default. Both commands read each channel's own release;
+`DH_UPDATE_URL` redirects only auto-update.
 
 ## Installing on a channel
 
