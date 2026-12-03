@@ -299,7 +299,7 @@ Patch bumps are automatic. For a minor or major bump, a PR sets `version` in `pa
 
 A stale `release-contains` pass is harmless: if a hotfix lands on `release` after an `rc` PR's checks ran, merging that PR still keeps the hotfix (a conflict would block the merge), and the next promotion fails until the hotfix reaches `rc`.
 
-Merging publishes; there's no separate deployment approval after the PR's review. Repo admins can bypass these rules, but an accidental direct push to `release` still won't publish: the workflow only publishes merged `rc` or hotfix PRs.
+Merging publishes; there's no separate deployment approval after the PR's review. A direct push to `release` still won't publish: the workflow only publishes merged `rc` or hotfix PRs.
 
 `release-contains` fails a release PR if the branch is missing any change already on `release`. It matches commits by patch, so cherry-picked fixes count. It doesn't catch a fix undone by a later conflict resolution:
 

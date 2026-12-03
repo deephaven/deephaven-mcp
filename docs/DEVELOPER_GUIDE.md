@@ -115,9 +115,12 @@ To leave the main install untouched, install a second copy instead:
 
 ### Repo setup
 
-Done once by a repo admin:
+The repo's settings and rulesets are managed with Terraform in
+`deephaven/infra` (`terraform/github.tf`, the `deephaven-mcp` resources);
+change them there, not in GitHub's settings. They are:
 
-- Create `cli-channel/release` and `cli-channel/rc` from `v3_rewrite`.
+- Merge commits allowed for the repo, with a ruleset keeping PRs into `main`
+  and `mcp2` squash-only.
 - Branch ruleset on `cli-channel/**`: block force pushes and deletion; require
   a pull request with 0 approvals and allow only merge commits (no squash or
   rebase); require the checks `check`, `test (ubuntu-latest)` and
@@ -126,6 +129,13 @@ Done once by a repo admin:
   approving review, and require the checks `release-pr` and
   `test (macos-latest)`.
 - Tag ruleset on `cli-v*`: block updates and deletion.
+
+Then a repo admin creates `cli-channel/release` and `cli-channel/rc` from
+`v3_rewrite`.
+
+On a fork, set these up by hand instead: allow merge commits (Settings →
+General) and create the three `cli-*` rulesets (Settings → Rules →
+Rulesets).
 
 ### Moving the trunk
 

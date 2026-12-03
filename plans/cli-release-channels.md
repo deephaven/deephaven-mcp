@@ -353,12 +353,16 @@ it runs even when `release-source` fails:
 
 ### Repo setup
 
-Manual, by a repo admin; the Developer Guide records it. Do it on the real repo
-only after PR 3 merges: builds published before then lack per-channel config,
-so an `rc` build would share the `release` config folder. Until then, publish
-only to a fork.
+The repo settings and rulesets are Terraform in `deephaven/infra`
+(`terraform/github.tf`); they can merge before this stack, since the rulesets
+match no existing branch or tag. Creating the branches is manual, by a repo
+admin, and only after PR 3 merges: builds published before then lack
+per-channel config, so an `rc` build would share the `release` config folder.
+Until then, publish only to a fork, with the same setup made by hand. The
+Developer Guide records it.
 
-- Create `cli-channel/release` and `cli-channel/rc` from `v3_rewrite`.
+- Allow merge commits for the repo; a ruleset keeps PRs into `main` and
+  `mcp2` squash-only.
 - Branch ruleset on `cli-channel/**`: block force pushes and deletion; require
   a pull request with 0 approvals and allow only merge commits (no squash or
   rebase); require the checks `check`, `test (ubuntu-latest)` and
@@ -367,6 +371,7 @@ only to a fork.
   approving review, and require the checks `release-pr` and
   `test (macos-latest)`.
 - Tag ruleset on `cli-v*`: block updates and deletion.
+- Create `cli-channel/release` and `cli-channel/rc` from `v3_rewrite`.
 - No ruleset on `cli-channel-*` tags: a ruleset can't let only the workflow
   move them (GitHub rejects its Actions app as a bypass actor), and a deleted
   one only takes its channel down until it's republished.
@@ -446,8 +451,8 @@ name, so `bun test -t channels-<pr>` runs them all.
      `rc`. A second hotfix branched before the first reached `v3_rewrite`
      fails `release-contains`; branched after, from the `merge-base` in
      Hotfixes step 1, it passes.
-  5. An admin's direct push to `cli-channel/release` fails the release job's
-     PR check and publishes nothing.
+  5. A direct push to `cli-channel/release` (rulesets switched off for it)
+     fails the release job's PR check and publishes nothing.
   6. The repo's `releases/latest` never changes.
   7. An rc PR merges, and publishes, with `test (macos-latest)` still pending
      or failed. Pushing a new `cli-channel/alpha-<id>` branch publishes only
