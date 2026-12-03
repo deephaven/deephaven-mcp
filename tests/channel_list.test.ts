@@ -1,18 +1,35 @@
 import { afterAll, describe, expect, test } from "bun:test";
-import { rm, writeFile } from "node:fs/promises";
+import { createHash } from "node:crypto";
+import { readFile, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { PLATFORM } from "../src/updater.ts";
 import { run, tempDir } from "./helpers.ts";
 
 const SRC = resolve(import.meta.dir, "..", "src");
 
-/** A channel manifest's stubbed answer: a version, a 404, or a network failure. */
-type Answer = string | 404 | "fail";
+/**
+ * A channel manifest's stubbed answer: a version, a 404, or a network failure.
+ * `build: "fail"` makes the build's download fail; `build: "none"` leaves this
+ * platform out of the manifest.
+ */
+type Answer =
+  | string
+  | 404
+  | "fail"
+  | { version: string; build: "fail" | "none" };
+
+/** The stubbed build of `version`: its bytes are this text. */
+const buildOf = (version: string) => `build ${version}`;
+const sha256 = (text: string) =>
+  createHash("sha256").update(text).digest("hex");
 
 /**
  * Runs `dh <args>` from source in a child process as an installed `channel`
- * build at a temp executable path, with every `cli-channel-<name>` manifest
- * fetch answered from `answers` (unlisted channels 404). Any other URL, such
- * as `DH_UPDATE_URL`, answers version 9.9.9.
+ * build (version 3.1.0) at a temp executable path, with every
+ * `cli-channel-<name>` manifest fetch answered from `answers` (unlisted
+ * channels 404). Any other manifest URL, such as `DH_UPDATE_URL`, answers
+ * version 9.9.9. Each manifest's build for this platform is
+ * {@link buildOf} its version. Returns the run and the executable's path.
  */
 async function dh(
   args: string[],
@@ -31,8 +48,19 @@ async function dh(
   const tmp = await tempDir("dh-channel-list-");
   dirs.push(tmp);
   const exe = join(tmp, "dh");
+  await writeFile(exe, buildOf("3.1.0"));
   if (followed) {
     await writeFile(`${exe}.meta`, JSON.stringify({ channel: followed }));
+  }
+  // The builds the stub serves, by version; a failing build is left out.
+  const builds: Record<string, { text: string; sha256: string }> = {};
+  for (const answer of [...Object.values(answers), "9.9.9"]) {
+    if (typeof answer === "string" && answer !== "fail") {
+      builds[answer] = {
+        text: buildOf(answer),
+        sha256: sha256(buildOf(answer)),
+      };
+    }
   }
   const probe = `
     import { mock } from "bun:test";
@@ -45,26 +73,41 @@ async function dh(
       VERSION: "3.1.0",
     }));
     const answers = ${JSON.stringify(answers)};
+    const builds = ${JSON.stringify(builds)};
     globalThis.fetch = async (url) => {
+      const asset = /\\/builds\\/(.+)$/.exec(String(url))?.[1];
+      if (asset !== undefined) {
+        if (builds[asset] === undefined) throw new TypeError("fetch failed");
+        return new Response(builds[asset].text);
+      }
       const name = /cli-channel-([^/]+)\\/manifest\\.json$/.exec(String(url))?.[1];
       const answer = name === undefined ? "9.9.9" : (answers[name] ?? 404);
       if (answer === "fail") throw new TypeError("fetch failed");
       if (answer === 404) return new Response(null, { status: 404 });
-      return Response.json({ version: answer, binaries: {} });
+      const version = typeof answer === "string" ? answer : answer.version;
+      const binaries =
+        answer.build === "none"
+          ? {}
+          : { [${JSON.stringify(PLATFORM)}]: { url: "/builds/" + version, sha256: builds[version]?.sha256 ?? "0" } };
+      return Response.json({ version, binaries });
     };
     await import(${JSON.stringify(join(SRC, "main.ts"))});
   `;
   // A file, not \`bun -e\`: commander reads arguments differently under -e.
   const script = join(tmp, "probe.ts");
   await writeFile(script, probe);
-  return run([process.execPath, "--no-env-file", script, ...args], {
-    DH_TEST_EXEC_PATH: exe,
-    DH_CONFIG_DIR: join(tmp, "config"),
-    DH_AUTO_UPDATE: "",
-    DH_UPDATE_INTERVAL: "0",
-    DH_UPDATE_URL: undefined,
-    ...env,
-  });
+  const result = await run(
+    [process.execPath, "--no-env-file", script, ...args],
+    {
+      DH_TEST_EXEC_PATH: exe,
+      DH_CONFIG_DIR: join(tmp, "config"),
+      DH_AUTO_UPDATE: "",
+      DH_UPDATE_INTERVAL: "0",
+      DH_UPDATE_URL: undefined,
+      ...env,
+    },
+  );
+  return { ...result, exe };
 }
 
 const dirs: string[] = [];
@@ -153,5 +196,19 @@ describe("[channels-cli-2] dh channel", () => {
       env: { DH_AUTO_UPDATE: "off" },
     });
     expect(off.stdout).toContain("not rc; auto-update is off.");
+  });
+});
+
+describe("[channels-cli-2] dh channel use", () => {
+  test("follows the channel and installs its build once", async () => {
+    const r = await dh(["channel", "use", "rc"], { answers: PUBLISHED });
+    expect(r.code, r.stderr).toBe(0);
+    expect(r.stdout).toBe("✔ Following rc\n  Updated 3.1.0 → 3.2.0-rc.3\n");
+    // The auto-update after the command installs nothing more.
+    expect(r.stderr).not.toContain("Updated dh");
+    expect(await readFile(r.exe, "utf8")).toBe(buildOf("3.2.0-rc.3"));
+    expect(JSON.parse(await readFile(`${r.exe}.meta`, "utf8"))).toMatchObject({
+      channel: "rc",
+    });
   });
 });
