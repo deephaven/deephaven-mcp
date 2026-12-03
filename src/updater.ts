@@ -89,6 +89,9 @@ async function fetchOk(
   throw new Error(`Too many redirects fetching ${url}`);
 }
 
+/** Set once this process has swapped in a new build. */
+let replaced = false;
+
 /**
  * Swaps `binary` in for this executable; on Windows the old one is renamed
  * aside first. The caller must hold the install metadata lock.
@@ -102,6 +105,7 @@ export async function replaceExecutable(binary: Uint8Array): Promise<void> {
     if (process.platform !== "win32") {
       await chmod(staged, 0o755);
       await rename(staged, exe);
+      replaced = true;
       return;
     }
     // A running .exe can't be overwritten, but it can be renamed.
@@ -114,6 +118,7 @@ export async function replaceExecutable(binary: Uint8Array): Promise<void> {
       await rename(old, exe);
       throw e;
     }
+    replaced = true;
   } catch (e) {
     await rm(staged).catch(() => {});
     throw e;
@@ -195,6 +200,8 @@ export async function autoUpdate(): Promise<void> {
   }
   if (CHANNEL === DEV_CHANNEL) return;
   if (process.env.DH_AUTO_UPDATE === "off") return;
+  // `dh channel use` already installed its channel's build; VERSION is now stale.
+  if (replaced) return;
   const meta = await readMeta();
   if (!(await claimCheck(meta.lastUpdateCheck))) return;
 
