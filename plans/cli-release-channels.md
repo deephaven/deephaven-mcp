@@ -332,12 +332,15 @@ it runs even when `release-source` fails:
   2. A dev build (`CHANNEL === "dev"`: from source or a local `bun run build`)
      → `usage` error `dh channel use needs an installed dh`, with a hint to
      install it. Dev builds are never replaced, like auto-update.
-  3. Fetch the channel's manifest. 404 → new error code `channel_not_found`
+  3. Fetch the channel's manifest (the same URL `dh channel` uses, ignoring
+     `DH_UPDATE_URL`). 404 → new error code `channel_not_found`
      (exit 2, "No published build on that channel"); network failure →
      `server_unreachable`. Nothing is saved on failure.
   4. If the version differs, download and verify the build; a failure saves
-     nothing. Then, under the metadata lock, save `channel` and replace the
-     executable together (just save `channel` if the version is the same).
+     nothing. A manifest without this platform's build is `server_unreachable`
+     `Channel <channel> has no <platform> build of <version>; nothing changed`.
+     Then, under the metadata lock, save `channel` and replace the executable
+     together (just save `channel` if the version is the same).
   5. Human: `✔ Following rc`, then an indented `Updated 3.1.0 → 3.1.1-rc.2`
      or `Already on 3.1.1-rc.2`. Auto-update prints `Updated dh 3.1.0 → 3.1.1`.
      JSON: `{ "channel": "rc", "from": "3.1.0", "to": "3.1.1-rc.2" }`
@@ -508,7 +511,8 @@ Windows.
         change the listed versions.
       - `dh channel use`: a failed manifest fetch or a failed download leaves
         `dh.meta` and the executable unchanged (unit test: a stubbed download
-        fails, and `dh.meta` still has the old channel); dev builds refuse it.
+        fails, and `dh.meta` still has the old channel); dev builds refuse it;
+        `DH_UPDATE_URL` doesn't change what it installs.
       - No help text or `dh agents` entry names a specific alpha channel
         (nothing matches `/alpha-[a-z0-9]/`; the `alpha-<id>` placeholder is
         fine).

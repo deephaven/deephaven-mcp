@@ -3,11 +3,12 @@ import { defineCommand } from "../../cli/command.ts";
 import { DhError, reasonOf } from "../../errors.ts";
 import { withMetaLock, writeMeta } from "../../install-meta.ts";
 import {
+  channelManifestUrl,
   download,
   fetchManifest,
   HttpError,
   type Manifest,
-  manifestUrl,
+  PLATFORM,
   replaceExecutable,
 } from "../../updater.ts";
 import { BIN, CHANNEL, VERSION } from "../../version.ts";
@@ -39,8 +40,9 @@ export const use = defineCommand({
     }
 
     // Check the channel and download its build before saving anything, so a
-    // typo or a failed download leaves the install as it was.
-    const url = manifestUrl(channel);
+    // typo or a failed download leaves the install as it was. Always the
+    // channel's own manifest: DH_UPDATE_URL redirects only auto-update.
+    const url = channelManifestUrl(channel);
     let manifest: Manifest;
     try {
       manifest = await fetchManifest(url, ctx.signal);
@@ -61,6 +63,12 @@ export const use = defineCommand({
       );
     }
 
+    if (manifest.version !== VERSION && !manifest.binaries[PLATFORM]) {
+      throw new DhError(
+        "server_unreachable",
+        `Channel ${channel} has no ${PLATFORM} build of ${manifest.version}; nothing changed`,
+      );
+    }
     let binary: Uint8Array | undefined;
     try {
       binary = await download(manifest, url, ctx.signal);

@@ -2,6 +2,7 @@ import { afterAll, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
 import { readFile, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { ERROR_CODES } from "../src/errors.ts";
 import { PLATFORM } from "../src/updater.ts";
 import { run, tempDir } from "./helpers.ts";
 
@@ -210,5 +211,75 @@ describe("[channels-cli-2] dh channel use", () => {
     expect(JSON.parse(await readFile(`${r.exe}.meta`, "utf8"))).toMatchObject({
       channel: "rc",
     });
+  });
+
+  test("JSON reports from and to; equal when already current", async () => {
+    const r = await dh(["channel", "use", "rc", "-o", "json"], {
+      answers: { rc: "3.1.0" },
+    });
+    expect(r.code, r.stderr).toBe(0);
+    expect(JSON.parse(r.stdout)).toEqual({
+      channel: "rc",
+      from: "3.1.0",
+      to: "3.1.0",
+    });
+    expect(await readFile(r.exe, "utf8")).toBe(buildOf("3.1.0"));
+    expect(JSON.parse(await readFile(`${r.exe}.meta`, "utf8")).channel).toBe(
+      "rc",
+    );
+  });
+
+  test("installs the channel's build, not DH_UPDATE_URL's", async () => {
+    const r = await dh(["channel", "use", "rc", "-o", "json"], {
+      answers: PUBLISHED,
+      env: { DH_UPDATE_URL: "https://updates.example.invalid/manifest.json" },
+    });
+    expect(r.code, r.stderr).toBe(0);
+    expect(JSON.parse(r.stdout).to).toBe("3.2.0-rc.3");
+    expect(await readFile(r.exe, "utf8")).toBe(buildOf("3.2.0-rc.3"));
+  });
+
+  test.each([
+    ["an unpublished channel", 404, "channel_not_found", "No published build"],
+    [
+      "an unreachable manifest",
+      "fail",
+      "server_unreachable",
+      "Could not check",
+    ],
+    [
+      "a failed download",
+      { version: "3.2.0-rc.3", build: "fail" },
+      "server_unreachable",
+      "Could not download 3.2.0-rc.3",
+    ],
+    [
+      "no build for this platform",
+      { version: "3.2.0-rc.3", build: "none" },
+      "server_unreachable",
+      `has no ${PLATFORM} build of 3.2.0-rc.3`,
+    ],
+  ] as const)("%s changes nothing", async (_, answer, code, error) => {
+    const r = await dh(["channel", "use", "rc", "-o", "json"], {
+      followed: "release",
+      answers: { rc: answer },
+      env: { DH_AUTO_UPDATE: "off" },
+    });
+    expect(r.code).toBe(ERROR_CODES[code].exit);
+    const report = JSON.parse(r.stderr);
+    expect(report.code).toBe(code);
+    expect(report.error).toContain(error);
+    expect(await readFile(r.exe, "utf8")).toBe(buildOf("3.1.0"));
+    expect(JSON.parse(await readFile(`${r.exe}.meta`, "utf8"))).toEqual({
+      channel: "release",
+    });
+  });
+
+  test("invalid and reserved names are usage errors", async () => {
+    for (const name of ["Rc", "dev"]) {
+      const r = await dh(["channel", "use", name, "-o", "json"]);
+      expect(r.code).toBe(2);
+      expect(JSON.parse(r.stderr).code).toBe("usage");
+    }
   });
 });
