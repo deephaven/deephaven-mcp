@@ -95,6 +95,11 @@ publish creates, is in [Release architecture](RELEASE_ARCHITECTURE.md).
   version and completes the channel release. Don't re-run an older commit's
   run: it never moves the channel, and while the newest commit's run is still
   pending, starting it cancels that run, so nothing publishes the newest commit.
+- **Deleted channel tag:** `cli-channel-*` tags aren't protected by a ruleset
+  (GitHub can't let only the workflow move them). If one is deleted, its
+  channel release becomes a draft and installs and updates on that channel
+  fail. Delete the draft release, then re-run the channel's newest Release run
+  as for a failed publish; it recreates the tag and the channel release.
 
 To try a published channel's build in an existing install without changing its
 saved channel (this replaces the binary when the versions differ, and the next
@@ -121,8 +126,6 @@ Done once by a repo admin:
   approving review, and require the checks `release-pr` and
   `test (macos-latest)`.
 - Tag ruleset on `cli-v*`: block updates and deletion.
-- Tag ruleset on `cli-channel-*`: block updates and deletion, with GitHub Actions
-  as the only bypass actor.
 
 ### Moving the trunk
 

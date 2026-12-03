@@ -296,7 +296,6 @@ Patch bumps are automatic. For a minor or major bump, a PR sets `version` in `pa
 | Channel branches keep their history | Branch ruleset on `cli-channel/**`: changes go through a PR (no approval needed outside `release`) merged with a merge commit, never squash or rebase. The source branch stays an ancestor, so each merge's diff shows only what's new and `release-contains` can find hotfixes. Feature PRs into `v3_rewrite` still squash |
 | Every build is tested | Required status checks on `cli-channel/**` PRs: `check` and the Linux and Windows tests. `cli-channel/release` also requires the macOS tests; other channels don't, because macOS jobs can wait a long time for a hosted runner, or be cancelled when none is free. Each publish reruns `check` and the Linux and Windows tests first, which also covers a new `alpha-<id>` branch's first build |
 | Version tags never change | Tag ruleset on `cli-v*`: no update, no deletion |
-| Only CI moves channel tags | Tag ruleset on `cli-channel-*`: no update or deletion, except by the release workflow |
 
 A stale `release-contains` pass is harmless: if a hotfix lands on `release` after an `rc` PR's checks ran, merging that PR still keeps the hotfix (a conflict would block the merge), and the next promotion fails until the hotfix reaches `rc`.
 

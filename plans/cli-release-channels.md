@@ -367,9 +367,9 @@ only to a fork.
   approving review, and require the checks `release-pr` and
   `test (macos-latest)`.
 - Tag ruleset on `cli-v*`: block updates and deletion.
-- Tag ruleset on `cli-channel-*`: block updates and deletion, with GitHub
-  Actions as the only bypass actor. Verify on a fork that the workflow can
-  still move the tag; if it can't, use a GitHub App token for that step.
+- No ruleset on `cli-channel-*` tags: a ruleset can't let only the workflow
+  move them (GitHub rejects its Actions app as a bypass actor), and a deleted
+  one only takes its channel down until it's republished.
 - Delete the old `release` environment; the workflow no longer references it.
 
 ## Stack
@@ -433,9 +433,7 @@ name, so `bun test -t channels-<pr>` runs them all.
      pre-release, not latest; `cli-channel-rc` exists, titled
      `rc channel (…)`, its tag on the merge commit.
   2. Merge another → `rc.1`; `cli-channel-rc` moved to the new commit and sits
-     next to `rc.1` on the Releases page. This proves the `cli-channel-*` tag
-     ruleset lets the workflow move the tag; if the push is rejected, switch
-     that step to a GitHub App token (see Repo setup).
+     next to `rc.1` on the Releases page.
   3. PR `cli-channel/rc` → `cli-channel/release`: the `release-pr` check
      passes, and the PR can't merge until `test (macos-latest)` passes;
      merge → `cli-v<x>` released, `cli-channel-release` carries the install
@@ -467,7 +465,7 @@ name, so `bun test -t channels-<pr>` runs them all.
 | pub-4 | `tests/release_check.test.ts`: `[channels-pub-4]` release origin (Unix only). That `release.yml` runs this check before publishing is shown by pub-7 step 5. |
 | pub-5 | `tests/release_check.test.ts`: `[channels-pub-5]` release-source; release-contains (Unix only) |
 | pub-6 | `tests/auto_update.test.ts`: `[channels-pub-6]`; runs `install.sh` on Linux and macOS, `install.ps1` on Windows |
-| pub-7 | Manual, on a fork with the repo setup applied; record the results in the PR. Step 2 also proves the `cli-channel-*` tag ruleset's Actions bypass. |
+| pub-7 | Manual, on a fork with the repo setup applied; record the results in the PR. |
 | pub-8 | Review `docs/CHANNELS.md` and `docs/RELEASE_ARCHITECTURE.md` against the code |
 | pub-9 | CI: the `check` job and the `test` job's ubuntu, macos and windows runs (`.github/workflows/ci.yml`) |
 
