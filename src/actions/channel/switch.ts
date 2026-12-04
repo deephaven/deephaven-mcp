@@ -133,8 +133,6 @@ async function install(
   try {
     await withMetaLock(
       async () => {
-        // Cancelled while waiting for the lock: commit nothing.
-        lifecycle.signal.throwIfAborted();
         // The installed version, which decided whether to download, must not
         // have changed meanwhile.
         if ((await readMeta()).version !== installed) {
@@ -144,6 +142,10 @@ async function install(
             `Run \`${BIN} channel use ${channel}\` again.`,
           );
         }
+        // Cancelled while waiting for the lock or reading dh.meta: commit
+        // nothing. No await between this check and starting the commit, so the
+        // cleanup either sees nothing committed or waits for the commit.
+        lifecycle.signal.throwIfAborted();
         committing = commitInstall(build, { channel, version });
         await committing;
       },
