@@ -1,7 +1,8 @@
 import { afterAll, describe, expect, test } from "bun:test";
 import { createHash } from "node:crypto";
-import { readFile, rm, writeFile } from "node:fs/promises";
+import { readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { withFileLock } from "../src/actions/auth/lock.ts";
 import { ERROR_CODES } from "../src/errors.ts";
 import { PLATFORM } from "../src/updater.ts";
 import { run, tempDir } from "./helpers.ts";
@@ -32,6 +33,8 @@ const sha256 = (text: string) =>
  * version 9.9.9. Each manifest's build for this platform is
  * {@link buildOf} its version. With `replaceExe`, each manifest fetch first
  * overwrites the executable with that text, as another dh's update would.
+ * With `interrupt`, a build download sends the process SIGINT 300 ms later;
+ * with `holdLock`, this process holds the dh.meta lock while dh runs.
  * Returns the run and the executable's path.
  */
 async function dh(
@@ -42,12 +45,16 @@ async function dh(
     answers = {},
     env = {},
     replaceExe,
+    interrupt = false,
+    holdLock = false,
   }: {
     build?: string;
     followed?: string;
     answers?: Record<string, Answer>;
     env?: Record<string, string>;
     replaceExe?: string;
+    interrupt?: boolean;
+    holdLock?: boolean;
   } = {},
 ) {
   const tmp = await tempDir("dh-channel-list-");
@@ -80,9 +87,11 @@ async function dh(
     const answers = ${JSON.stringify(answers)};
     const builds = ${JSON.stringify(builds)};
     const replaceExe = ${JSON.stringify(replaceExe ?? null)};
+    const interrupt = ${JSON.stringify(interrupt)};
     globalThis.fetch = async (url) => {
       const asset = /\\/builds\\/(.+)$/.exec(String(url))?.[1];
       if (asset !== undefined) {
+        if (interrupt) setTimeout(() => process.kill(process.pid, "SIGINT"), 300);
         if (builds[asset] === undefined) throw new TypeError("fetch failed");
         return new Response(builds[asset].text);
       }
@@ -103,18 +112,19 @@ async function dh(
   // A file, not \`bun -e\`: commander reads arguments differently under -e.
   const script = join(tmp, "probe.ts");
   await writeFile(script, probe);
-  const result = await run(
-    [process.execPath, "--no-env-file", script, ...args],
-    {
+  const dh = () =>
+    run([process.execPath, "--no-env-file", script, ...args], {
       DH_TEST_EXEC_PATH: exe,
       DH_CONFIG_DIR: join(tmp, "config"),
       DH_AUTO_UPDATE: "",
       DH_UPDATE_INTERVAL: "0",
       DH_UPDATE_URL: undefined,
       ...env,
-    },
-  );
-  return { ...result, exe };
+    });
+  const result = holdLock
+    ? await withFileLock(`${exe}.meta.lock`, 1_000, dh)
+    : await dh();
+  return { ...result, exe, dir: tmp };
 }
 
 const dirs: string[] = [];
@@ -299,6 +309,28 @@ describe("[channels-cli-2] dh channel use", () => {
       channel: "release",
     });
   });
+
+  // process.kill(pid, "SIGINT") ends a Windows process outright, without its handlers.
+  test.skipIf(process.platform === "win32")(
+    "Ctrl-C while waiting for the dh.meta lock changes nothing and leaves no staged build",
+    async () => {
+      const r = await dh(["channel", "use", "rc", "-o", "json"], {
+        followed: "release",
+        answers: PUBLISHED,
+        interrupt: true,
+        holdLock: true,
+      });
+      expect(r.code, r.stderr).toBe(ERROR_CODES.cancelled.exit);
+      expect(await readFile(r.exe, "utf8")).toBe(buildOf("3.1.0"));
+      expect(JSON.parse(await readFile(`${r.exe}.meta`, "utf8"))).toEqual({
+        channel: "release",
+      });
+      const left = (await readdir(r.dir)).filter(
+        (name) => name.endsWith(".new") || name.endsWith(".tmp"),
+      );
+      expect(left).toEqual([]);
+    },
+  );
 
   test("invalid and reserved names are usage errors", async () => {
     for (const name of ["Rc", "dev"]) {
