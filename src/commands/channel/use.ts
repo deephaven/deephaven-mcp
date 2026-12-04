@@ -2,7 +2,6 @@ import { switchChannel } from "../../actions/channel/switch.ts";
 import { channelError, DEV_CHANNEL } from "../../channel.ts";
 import { defineCommand } from "../../cli/command.ts";
 import { DhError } from "../../errors.ts";
-import { skipAutoUpdate } from "../../updater.ts";
 import { BIN, CHANNEL } from "../../version.ts";
 
 export const use = defineCommand({
@@ -13,9 +12,6 @@ export const use = defineCommand({
   ],
 
   async run(ctx, [name]) {
-    // This command is its own update check, so it never auto-updates after
-    // itself: not after a failure, nor over the build it just installed.
-    skipAutoUpdate();
     const channel = name ?? "";
     const invalid = channelError(channel);
     if (invalid) {
