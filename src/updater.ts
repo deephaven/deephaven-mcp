@@ -1,9 +1,9 @@
 import { createHash } from "node:crypto";
-import { statSync } from "node:fs";
 import { chmod, rename, rm, writeFile } from "node:fs/promises";
 import { valid } from "semver";
 import { DEV_CHANNEL } from "./channel.ts";
 import {
+  commitInstall,
   followedChannel,
   readMeta,
   type Staged,
@@ -91,26 +91,6 @@ async function fetchOk(
   throw new Error(`Too many redirects fetching ${url}`);
 }
 
-/** The file at `path` as device, inode, size and mtime; undefined if missing. */
-function fileIdentity(path: string): string | undefined {
-  try {
-    const { dev, ino, size, mtimeMs } = statSync(path);
-    return `${dev}:${ino}:${size}:${mtimeMs}`;
-  } catch {
-    return undefined;
-  }
-}
-
-/** The executable as this process started: the file VERSION describes. */
-const startedAs = fileIdentity(process.execPath);
-
-/**
- * True if another dh has replaced the executable since this process started,
- * so VERSION no longer describes the installed build.
- */
-export const executableChanged = (): boolean =>
-  fileIdentity(process.execPath) !== startedAs;
-
 /**
  * Writes `binary` beside this executable. Committing swaps it in (on Windows,
  * renaming the old one aside first) and needs the install metadata lock.
@@ -186,15 +166,17 @@ export async function fetchManifest(
 
 /**
  * Downloads `manifest`'s build for this platform and verifies its SHA-256, when
- * its version differs from this build's (higher or lower). Returns the binary,
- * or undefined when the version is the same. The caller swaps it in.
+ * its version differs from `installed` (higher or lower). Returns the binary,
+ * or undefined when the version is the same. An unknown `installed` always
+ * downloads. The caller swaps it in.
  */
 export async function download(
   manifest: Manifest,
   manifestUrl: URL,
+  installed: string | undefined,
   cancel?: AbortSignal,
 ): Promise<Uint8Array | undefined> {
-  if (manifest.version === VERSION) return undefined;
+  if (manifest.version === installed) return undefined;
   const asset = manifest.binaries[PLATFORM];
   if (!asset) throw new Error(`No ${PLATFORM} build in ${manifestUrl}`);
 
@@ -211,8 +193,9 @@ export async function download(
 
 /**
  * Runs after every command in a compiled binary: if a check is due, fetches
- * the followed channel's manifest and installs its build if the version
- * differs. `DH_AUTO_UPDATE=off` disables it; `dev` builds never update.
+ * the followed channel's manifest and installs its build if its version
+ * differs from the installed one in dh.meta. `DH_AUTO_UPDATE=off` disables it;
+ * `dev` builds never update.
  */
 export async function autoUpdate(): Promise<void> {
   // From source, execPath is the bun runtime, which must never be replaced.
@@ -227,36 +210,34 @@ export async function autoUpdate(): Promise<void> {
   if (!(await claimCheck(meta.lastUpdateCheck))) return;
 
   const channel = followedChannel(meta);
+  const installed = meta.version;
   const url = manifestUrl(channel);
   const manifest = await fetchManifest(url);
   // Stay on this build when the channel has none for this platform.
   if (!manifest.binaries[PLATFORM]) return;
-  const binary = await download(manifest, url);
+  const binary = await download(manifest, url, installed);
   if (!binary) return;
   const build = await stageExecutable(binary);
   try {
-    // Swap under the dh.meta lock, and only if the install still follows the
-    // channel this manifest came from and still runs this process's build: a
-    // `dh channel use` in another terminal may have switched both during the
-    // download. A busy lock means another dh is swapping or saving; the next
-    // check tries again.
+    // Swap under the dh.meta lock, and only if dh.meta's channel and version
+    // are still the ones this update started from: a `dh channel use` in
+    // another terminal may have changed both during the download. A busy lock
+    // means another dh is swapping or saving; the next check tries again.
     const swapped = await withMetaLock(
       async () => {
-        const now = followedChannel(await readMeta());
-        if (now !== channel) {
-          debug(`channel changed to ${now} during the update; not installing`);
+        const now = await readMeta();
+        if (followedChannel(now) !== channel || now.version !== installed) {
+          debug("another dh changed the install during the update; skipping");
           return false;
         }
-        if (executableChanged()) {
-          debug("another dh replaced the executable; not installing");
-          return false;
-        }
-        await build.commit();
+        await commitInstall(build, { version: manifest.version });
         return true;
       },
       { wait: false },
     );
-    if (swapped) err(`Updated ${BIN} ${VERSION} → ${manifest.version}`);
+    if (swapped) {
+      err(`Updated ${BIN} ${installed ?? VERSION} → ${manifest.version}`);
+    }
   } finally {
     // Gone once committed.
     await build.discard();

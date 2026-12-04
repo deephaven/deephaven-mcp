@@ -226,6 +226,12 @@ test("[channels-cli-1] auto-update fetches the followed channel's manifest, or D
       expect(typeof rewritten.lastUpdateCheck).toBe("string");
     }
 
+    // An invalid version is unknown; the channel still counts.
+    await writeFile(meta, '{"channel":"rc","version":"3.0"}');
+    const badVersion = await probeUpdate(exe, {});
+    expect(badVersion.stdout.trim()).toBe(channelUrl("rc"));
+    expect(JSON.parse(await readFile(meta, "utf8")).version).toBeUndefined();
+
     await rm(meta);
     const dev = await probeUpdate(exe, {}, { channel: "dev" });
     expect(dev.success, dev.stderr).toBe(true);
@@ -267,13 +273,14 @@ async function updateWith(
   return { replaced: (await readFile(exe, "utf8")) === NEW, result };
 }
 
-test("[channels-cli-1] auto-update re-checks the channel and the executable under the dh.meta lock before replacing it", async () => {
+test("[channels-cli-1] auto-update re-checks dh.meta's channel and version under its lock before replacing the executable", async () => {
   const tmp = await mkdtemp(join(tmpdir(), "dh-update-race-"));
   const exe = join(tmp, "dh");
   const meta = `${exe}.meta`;
   try {
-    // Control: an uncontended update replaces it.
+    // Control: an uncontended update replaces it and saves its version.
     expect((await updateWith(exe)).replaced).toBe(true);
+    expect(JSON.parse(await readFile(meta, "utf8")).version).toBe("3.0.1");
 
     // dh channel use rc lands during a release update's download.
     await rm(meta);
@@ -282,18 +289,20 @@ test("[channels-cli-1] auto-update re-checks the channel and the executable unde
       `await Bun.write(${JSON.stringify(meta)}, '{"channel":"rc"}');`,
     );
     expect(switched.replaced).toBe(false);
-    expect(switched.result.stderr).toContain("channel changed to rc");
+    expect(switched.result.stderr).toContain("another dh changed the install");
     expect(JSON.parse(await readFile(meta, "utf8")).channel).toBe("rc");
 
-    // Another dh replaces the executable during the download: VERSION no
-    // longer describes it, so it isn't replaced again.
+    // Another dh installs a build during the download: dh.meta's version
+    // changes, so this update's build isn't swapped over it.
     await rm(meta);
     const other = await updateWith(
       exe,
-      `await Bun.write(${JSON.stringify(exe)}, "other build");`,
+      `await Bun.write(${JSON.stringify(exe)}, "other build");
+      await Bun.write(${JSON.stringify(meta)}, '{"version":"3.0.2"}');`,
     );
     expect(await readFile(exe, "utf8")).toBe("other build");
-    expect(other.result.stderr).toContain("another dh replaced the executable");
+    expect(JSON.parse(await readFile(meta, "utf8")).version).toBe("3.0.2");
+    expect(other.result.stderr).toContain("another dh changed the install");
 
     // Another dh holds the lock: the swap is skipped, not waited on.
     await rm(meta);

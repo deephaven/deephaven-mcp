@@ -4,6 +4,7 @@
  * write it too, so its format is a contract with them.
  */
 import { readFile, rename, rm, writeFile } from "node:fs/promises";
+import { valid } from "semver";
 import { tryWithFileLock, withFileLock } from "./actions/auth/lock.ts";
 import { isChannel, RELEASE_CHANNEL } from "./channel.ts";
 import { debug } from "./output.ts";
@@ -14,6 +15,11 @@ export interface InstallMeta {
   channel?: string;
   /** When the updater last checked, as an ISO 8601 string. */
   lastUpdateCheck?: string;
+  /**
+   * The installed build's version, saved with every install and swap.
+   * Undefined if unknown, which makes the next check install the channel's build.
+   */
+  version?: string;
   [key: string]: unknown;
 }
 
@@ -44,7 +50,8 @@ export async function withMetaLock<T>(
 
 /**
  * The file's contents, or `{}` if it is missing or unusable (unparseable, not
- * an object, or an invalid `channel`). Never throws.
+ * an object, or an invalid `channel`). A `version` that isn't valid semver is
+ * left out, as unknown. Never throws.
  */
 export async function readMeta(path = metaPath()): Promise<InstallMeta> {
   let text: string;
@@ -64,6 +71,14 @@ export async function readMeta(path = metaPath()): Promise<InstallMeta> {
       (typeof meta.channel !== "string" || !isChannel(meta.channel))
     ) {
       throw new Error(`invalid channel ${JSON.stringify(meta.channel)}`);
+    }
+    if (
+      meta.version !== undefined &&
+      (typeof meta.version !== "string" || !valid(meta.version))
+    ) {
+      debug(`ignoring version ${JSON.stringify(meta.version)} in ${path}`);
+      const { version: _, ...rest } = meta;
+      return rest;
     }
     return meta;
   } catch (e) {
@@ -115,6 +130,27 @@ export async function stageMeta(
       }
     },
   };
+}
+
+/**
+ * Swaps in `build` (if any) and sets `changes` in the file together: the
+ * file's temp copy is written first, then both are renamed into place. If the
+ * build's rename fails, the file is left as it was. The caller must hold
+ * {@link withMetaLock}.
+ */
+export async function commitInstall(
+  build: Staged | undefined,
+  changes: Partial<InstallMeta>,
+  path = metaPath(),
+): Promise<void> {
+  const meta = await stageMeta(changes, path);
+  try {
+    await build?.commit();
+  } catch (e) {
+    await meta.discard();
+    throw e;
+  }
+  await meta.commit();
 }
 
 /** Sets `changes` in the file, keeping every other key. The caller must hold {@link withMetaLock}. */

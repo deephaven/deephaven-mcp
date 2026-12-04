@@ -41,16 +41,16 @@ It reads its channel from `dh.meta` beside the executable (else `release`) and
 fetches that channel release's manifest, e.g.
 `https://github.com/deephaven/deephaven-mcp/releases/download/cli-channel-rc/manifest.json`
 (the repo is baked in at build time: `GITHUB_REPOSITORY` on CI, so a fork's
-builds update from the fork). If the manifest's version differs from its own
-(higher or lower), `dh` downloads the build for this platform, checks the
-SHA-256, and swaps it in place of its own executable. The time of the last check
-is kept in `dh.meta` too. Only compiled binaries on a published channel update
+builds update from the fork). If the manifest's version differs from the
+installed one in `dh.meta` (higher or lower), `dh` downloads the build for this platform, checks the
+SHA-256, swaps it in place of its own executable, and saves the new version in
+`dh.meta`. The time of the last check is kept there too. Only compiled binaries on a published channel update
 themselves: the build bakes in the version and channel with `--define`, and
 `bun run dev` and local `bun run build` binaries are `dev` builds, which never
 update.
 
 `dh.meta` (`dh.exe.meta` on Windows) is a JSON object, `{"channel":"rc",
-"lastUpdateCheck":"<ISO 8601>"}`. The install scripts write it fresh; the CLI
+"version":"3.1.1-rc.2","lastUpdateCheck":"<ISO 8601>"}`. The install scripts write it fresh; the CLI
 changes only its own keys, keeps unknown ones, and treats a bad file as empty.
 
 ```json
