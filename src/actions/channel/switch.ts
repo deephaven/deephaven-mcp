@@ -107,7 +107,7 @@ async function downloadBuild(
 
 /**
  * Saves `channel` and `version` and swaps in `binary` (if any) together. Both
- * files are written first, so a failure there (a full disk) changes nothing;
+ * files are written to temp files first, so a failed write changes nothing;
  * then, under the dh.meta lock, two renames commit them.
  */
 async function install(
