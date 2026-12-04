@@ -229,7 +229,8 @@ as a named one: a table is a table, and a figure is a figure.
   conflict.
 - **Other plugins** come from the worker of the console `dh object` targets.
   Where plugins come from and how to manage them is in
-  [TypeScript plugins](PLUGINS_TS.md).
+  [TypeScript plugins](PLUGINS_TS.md). Writing one is in
+  [Writing a TypeScript plugin](PLUGINS_TS_AUTHORING.md).
 
 What each built-in plugin shows is in [Tables](OBJECTS_TABLE.md) and
 [`deephaven.ui` objects](OBJECTS_UI.md).
