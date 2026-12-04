@@ -209,13 +209,6 @@ export async function download(
   return binary;
 }
 
-let skipped = false;
-
-/** Skips the auto-update after this command: `dh channel use` is its own update check. */
-export function skipAutoUpdate(): void {
-  skipped = true;
-}
-
 /**
  * Runs after every command in a compiled binary: if a check is due, fetches
  * the followed channel's manifest and installs its build if the version
@@ -230,7 +223,6 @@ export async function autoUpdate(): Promise<void> {
   }
   if (CHANNEL === DEV_CHANNEL) return;
   if (process.env.DH_AUTO_UPDATE === "off") return;
-  if (skipped) return;
   const meta = await readMeta();
   if (!(await claimCheck(meta.lastUpdateCheck))) return;
 

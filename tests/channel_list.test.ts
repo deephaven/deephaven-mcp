@@ -33,7 +33,9 @@ const sha256 = (text: string) =>
  * version 9.9.9. Each manifest's build for this platform is
  * {@link buildOf} its version. With `replaceExe`, each manifest fetch first
  * overwrites the executable with that text, as another dh's update would.
- * With `interrupt`, a build download sends the process SIGINT 300 ms later;
+ * `interrupt: "download"` sends the process SIGINT 300 ms after a build
+ * download; `interrupt: "commit"` sends it just before `dh.meta`'s rename
+ * into place, which then waits 300 ms.
  * with `holdLock`, this process holds the dh.meta lock while dh runs.
  * Returns the run and the executable's path.
  */
@@ -45,7 +47,7 @@ async function dh(
     answers = {},
     env = {},
     replaceExe,
-    interrupt = false,
+    interrupt,
     holdLock = false,
   }: {
     build?: string;
@@ -53,7 +55,7 @@ async function dh(
     answers?: Record<string, Answer>;
     env?: Record<string, string>;
     replaceExe?: string;
-    interrupt?: boolean;
+    interrupt?: "download" | "commit";
     holdLock?: boolean;
   } = {},
 ) {
@@ -87,11 +89,29 @@ async function dh(
     const answers = ${JSON.stringify(answers)};
     const builds = ${JSON.stringify(builds)};
     const replaceExe = ${JSON.stringify(replaceExe ?? null)};
-    const interrupt = ${JSON.stringify(interrupt)};
+    const interrupt = ${JSON.stringify(interrupt ?? null)};
+    if (interrupt === "commit") {
+      const fsp = await import("node:fs/promises");
+      const rename = fsp.rename;
+      mock.module("node:fs/promises", () => ({
+        ...fsp,
+        default: { ...fsp.default, rename: interruptedRename },
+        rename: interruptedRename,
+      }));
+      async function interruptedRename(from, to) {
+        if (String(to) === process.execPath + ".meta") {
+          process.kill(process.pid, "SIGINT");
+          await new Promise((r) => setTimeout(r, 300));
+        }
+        return rename(from, to);
+      }
+    }
     globalThis.fetch = async (url) => {
       const asset = /\\/builds\\/(.+)$/.exec(String(url))?.[1];
       if (asset !== undefined) {
-        if (interrupt) setTimeout(() => process.kill(process.pid, "SIGINT"), 300);
+        if (interrupt === "download") {
+          setTimeout(() => process.kill(process.pid, "SIGINT"), 300);
+        }
         if (builds[asset] === undefined) throw new TypeError("fetch failed");
         return new Response(builds[asset].text);
       }
@@ -317,7 +337,7 @@ describe("[channels-cli-2] dh channel use", () => {
       const r = await dh(["channel", "use", "rc", "-o", "json"], {
         followed: "release",
         answers: PUBLISHED,
-        interrupt: true,
+        interrupt: "download",
         holdLock: true,
       });
       expect(r.code, r.stderr).toBe(ERROR_CODES.cancelled.exit);
@@ -331,6 +351,46 @@ describe("[channels-cli-2] dh channel use", () => {
       expect(left).toEqual([]);
     },
   );
+
+  test.skipIf(process.platform === "win32")(
+    "Ctrl-C during the commit finishes it before exiting",
+    async () => {
+      const r = await dh(["channel", "use", "rc", "-o", "json"], {
+        followed: "release",
+        answers: PUBLISHED,
+        interrupt: "commit",
+      });
+      expect(r.code, r.stderr).toBe(ERROR_CODES.cancelled.exit);
+      // Both renames finished: the build and the saved channel still match.
+      expect(await readFile(r.exe, "utf8")).toBe(buildOf("3.2.0-rc.3"));
+      expect(JSON.parse(await readFile(`${r.exe}.meta`, "utf8"))).toEqual({
+        channel: "rc",
+      });
+      const left = (await readdir(r.dir)).filter(
+        (name) => name.endsWith(".new") || name.endsWith(".tmp"),
+      );
+      expect(left).toEqual([]);
+    },
+  );
+
+  test("rejected arguments don't auto-update either", async () => {
+    // A check is due and a newer release is published.
+    for (const args of [
+      ["channel", "use"],
+      ["channel", "use", "rc", "extra"],
+    ]) {
+      const r = await dh([...args, "-o", "json"], {
+        followed: "release",
+        answers: { release: "3.1.1" },
+      });
+      expect(r.code).toBe(ERROR_CODES.usage.exit);
+      expect(JSON.parse(r.stderr).code).toBe("usage");
+      expect(await readFile(r.exe, "utf8")).toBe(buildOf("3.1.0"));
+      expect(JSON.parse(await readFile(`${r.exe}.meta`, "utf8"))).toEqual({
+        channel: "release",
+      });
+    }
+  });
 
   test("invalid and reserved names are usage errors", async () => {
     for (const name of ["Rc", "dev"]) {

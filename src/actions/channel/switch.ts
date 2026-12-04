@@ -102,11 +102,15 @@ async function install(
   binary: Uint8Array | undefined,
   lifecycle: CommandLifecycle,
 ): Promise<void> {
-  // A cancelled command exits without finishing this function, so the
-  // command's cleanup deletes the staged build, once its write settles.
+  // A cancelled command exits once its cleanup finishes, without finishing
+  // this function. So the cleanup waits for the staging write and any commit
+  // already under way (its renames, or a Windows rollback), then deletes the
+  // staged build if it is still there.
   let staging: Promise<Staged | undefined> | undefined;
+  let committing: Promise<void> | undefined;
   lifecycle.onCleanup(async () => {
     const staged = await staging?.catch(() => undefined);
+    await committing?.catch(() => {});
     await staged?.discard();
   });
   staging = binary && stageExecutable(binary);
@@ -126,13 +130,16 @@ async function install(
           );
         }
         const meta = await stageMeta({ channel });
-        try {
-          await build?.commit();
-        } catch (e) {
-          await meta.discard();
-          throw e;
-        }
-        await meta.commit();
+        committing = (async () => {
+          try {
+            await build?.commit();
+          } catch (e) {
+            await meta.discard();
+            throw e;
+          }
+          await meta.commit();
+        })();
+        await committing;
       },
       { wait: true },
     );

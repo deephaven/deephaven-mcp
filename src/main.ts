@@ -135,7 +135,11 @@ try {
   });
 }
 
-if (code !== 3) {
+// `dh channel use` is its own update check, so no auto-update runs after it:
+// not after a failure, even of its arguments, nor over the build it installed.
+const updatesItself =
+  commandPath(commandIn(process.argv.slice(2)), false) === "channel use";
+if (code !== 3 && !updatesItself) {
   try {
     await autoUpdate();
   } catch (e) {
