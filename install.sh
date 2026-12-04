@@ -113,7 +113,7 @@ mkdir -p "$DIR"
 chmod 755 "$NAME"
 mv "$NAME" "$DIR/$BIN"
 # Install metadata the CLI reads (see src/install-meta.ts); written fresh on every install.
-printf '{"channel":"%s"}\n' "$CHANNEL" >"$DIR/$BIN.meta.$$.tmp"
+printf '{"channel":"%s","version":"%s"}\n' "$CHANNEL" "${TAG#cli-v}" >"$DIR/$BIN.meta.$$.tmp"
 mv "$DIR/$BIN.meta.$$.tmp" "$DIR/$BIN.meta"
 echo "Installed $BIN v${TAG#cli-v} ($CHANNEL channel) to $DIR/$BIN"
 

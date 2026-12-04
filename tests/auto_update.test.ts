@@ -254,7 +254,7 @@ test("[channels-pub-6] the install scripts install on a channel", async () => {
       }),
     );
     expect(install.stdout).toContain(`Installed ${BIN} v${VERSION}`);
-    expect(await metaOf(bin)).toEqual({ channel: "release" });
+    expect(await metaOf(bin)).toEqual({ channel: "release", version: VERSION });
 
     // Another channel: its own manifest, saved in dh.meta.
     const rcVersion = `${VERSION}-rc.0`;
@@ -269,7 +269,7 @@ test("[channels-pub-6] the install scripts install on a channel", async () => {
       }),
     );
     expect(rcInstall.stdout).toContain(rcVersion);
-    expect(await metaOf(rcBin)).toEqual({ channel: "rc" });
+    expect(await metaOf(rcBin)).toEqual({ channel: "rc", version: rcVersion });
 
     const unpublished = await run(INSTALL.cmd, INSTALL.args, {
       ...installEnv,
@@ -325,7 +325,7 @@ test("[channels-pub-6] the install scripts install on a channel", async () => {
         }),
       );
       expect(out.stdout).toContain(`Installed ${BIN} v${version}`);
-      expect(await metaOf(dir)).toEqual({ channel: "release" });
+      expect(await metaOf(dir)).toEqual({ channel: "release", version });
     }
   } finally {
     await gh.stop();

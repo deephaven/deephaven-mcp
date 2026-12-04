@@ -227,8 +227,9 @@ it runs even when `release-source` fails:
 - `DH_INSTALL_VERSION` accepts `3.1.1`, `v3.1.1` or `cli-v3.1.1` (pre-releases
   too) and normalizes to `cli-v…`.
 - After installing, always write the metadata file fresh:
-  `{"channel":"<channel>"}` to `<dir>/dh.meta` (`dh.exe.meta` on Windows), via a
-  temp file and rename.
+  `{"channel":"<channel>","version":"<version>"}` to `<dir>/dh.meta`
+  (`dh.exe.meta` on Windows), via a temp file and rename. `<version>` is the
+  installed build's version, without `cli-v` or `v` (`3.1.1-rc.2`).
   - Gotcha: in Windows PowerShell 5.1, `Set-Content -Encoding utf8` writes a
     BOM, which `JSON.parse` rejects. Use
     `[IO.File]::WriteAllText($path, $json, [Text.UTF8Encoding]::new($false))`.

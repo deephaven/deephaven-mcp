@@ -106,7 +106,7 @@
     # Not Set-Content: Windows PowerShell 5.1 writes a BOM, which JSON.parse rejects.
     $meta = Join-Path $dir "$bin.exe.meta"
     $metaTmp = "$meta.$PID.tmp"
-    [IO.File]::WriteAllText($metaTmp, "{""channel"":""$channel""}`n", [Text.UTF8Encoding]::new($false))
+    [IO.File]::WriteAllText($metaTmp, "{""channel"":""$channel"",""version"":""$($manifest.version)""}`n", [Text.UTF8Encoding]::new($false))
     Move-Item -Force $metaTmp $meta
   } finally {
     Remove-Item -Recurse -Force -ErrorAction SilentlyContinue $tmp
