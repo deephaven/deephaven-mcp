@@ -267,7 +267,7 @@ async function updateWith(
   return { replaced: (await readFile(exe, "utf8")) === NEW, result };
 }
 
-test("[channels-cli-1] auto-update re-checks the channel under the dh.meta lock before replacing the executable", async () => {
+test("[channels-cli-1] auto-update re-checks the channel and the executable under the dh.meta lock before replacing it", async () => {
   const tmp = await mkdtemp(join(tmpdir(), "dh-update-race-"));
   const exe = join(tmp, "dh");
   const meta = `${exe}.meta`;
@@ -284,6 +284,16 @@ test("[channels-cli-1] auto-update re-checks the channel under the dh.meta lock 
     expect(switched.replaced).toBe(false);
     expect(switched.result.stderr).toContain("channel changed to rc");
     expect(JSON.parse(await readFile(meta, "utf8")).channel).toBe("rc");
+
+    // Another dh replaces the executable during the download: VERSION no
+    // longer describes it, so it isn't replaced again.
+    await rm(meta);
+    const other = await updateWith(
+      exe,
+      `await Bun.write(${JSON.stringify(exe)}, "other build");`,
+    );
+    expect(await readFile(exe, "utf8")).toBe("other build");
+    expect(other.result.stderr).toContain("another dh replaced the executable");
 
     // Another dh holds the lock: the swap is skipped, not waited on.
     await rm(meta);

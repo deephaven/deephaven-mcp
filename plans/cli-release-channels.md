@@ -272,12 +272,17 @@ it runs even when `release-source` fails:
 - Replacing the executable: download outside the lock, then hold the metadata
   file's lock for the swap.
   - Auto-update: under the lock, re-read `channel` and replace the executable
-    only if it still matches the channel the manifest came from; otherwise (a
-    concurrent `dh channel use`) skip the swap and log it under `DH_DEBUG`. If
+    only if it still matches the channel the manifest came from and the
+    executable is still the file this process started from (same device,
+    inode, size and mtime); otherwise (a concurrent `dh channel use`) skip the
+    swap and log it under `DH_DEBUG`. If
     the lock is busy, skip rather than wait. With `DH_UPDATE_URL` set, the
     manifest's channel is the saved one.
-  - `dh channel use`: under the lock (waiting for it), save `channel` and
-    replace the executable together.
+  - `dh channel use`: write the staged executable and the `dh.meta` temp file
+    first; then, under the lock (waiting for it), rename both into place. If
+    the executable is no longer the file this process started from, fail with
+    `internal` and change nothing. Auto-update never runs after
+    `dh channel use`, even when it fails: the command is its own check.
   - `channel` and the executable only change under that lock, and a failed
     download changes neither, so the installed build always belongs to the
     saved channel.

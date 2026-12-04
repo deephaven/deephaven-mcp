@@ -1,15 +1,17 @@
 import { channelError, DEV_CHANNEL } from "../../channel.ts";
 import { defineCommand } from "../../cli/command.ts";
 import { DhError, reasonOf } from "../../errors.ts";
-import { withMetaLock, writeMeta } from "../../install-meta.ts";
+import { stageMeta, withMetaLock } from "../../install-meta.ts";
 import {
   channelManifestUrl,
   download,
+  executableChanged,
   fetchManifest,
   HttpError,
   type Manifest,
   PLATFORM,
-  replaceExecutable,
+  skipAutoUpdate,
+  stageExecutable,
 } from "../../updater.ts";
 import { BIN, CHANNEL, VERSION } from "../../version.ts";
 
@@ -21,6 +23,9 @@ export const use = defineCommand({
   ],
 
   async run(ctx, [name]) {
+    // This command is its own update check, so it never auto-updates after
+    // itself: not after a failure, nor over the build it just installed.
+    skipAutoUpdate();
     const channel = name ?? "";
     const invalid = channelError(channel);
     if (invalid) {
@@ -81,15 +86,37 @@ export const use = defineCommand({
         reasonOf(e),
       );
     }
-    // Swap the build, then save the channel, both under the dh.meta lock, so the
-    // installed build always belongs to the saved channel.
-    await withMetaLock(
-      async () => {
-        if (binary) await replaceExecutable(binary);
-        await writeMeta({ channel });
-      },
-      { wait: true },
-    );
+    // Both files are written first, so a failure there (a full disk) changes
+    // nothing; then, under the dh.meta lock, two renames swap the build and save
+    // the channel together.
+    const build = binary && (await stageExecutable(binary));
+    try {
+      await withMetaLock(
+        async () => {
+          // VERSION, which decided whether to download, must still describe the
+          // installed build.
+          if (executableChanged()) {
+            throw new DhError(
+              "internal",
+              `Another ${BIN} replaced the executable during the switch; nothing changed`,
+              `Run \`${BIN} channel use ${channel}\` again.`,
+            );
+          }
+          const meta = await stageMeta({ channel });
+          try {
+            await build?.commit();
+          } catch (e) {
+            await meta.discard();
+            throw e;
+          }
+          await meta.commit();
+        },
+        { wait: true },
+      );
+    } finally {
+      // Gone once committed.
+      await build?.discard();
+    }
     const to = manifest.version;
     return {
       human: [

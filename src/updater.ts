@@ -1,10 +1,12 @@
 import { createHash } from "node:crypto";
+import { statSync } from "node:fs";
 import { chmod, rename, rm, writeFile } from "node:fs/promises";
 import { valid } from "semver";
 import { DEV_CHANNEL } from "./channel.ts";
 import {
   followedChannel,
   readMeta,
+  type Staged,
   updateMeta,
   withMetaLock,
 } from "./install-meta.ts";
@@ -89,40 +91,61 @@ async function fetchOk(
   throw new Error(`Too many redirects fetching ${url}`);
 }
 
-/** Set once this process has swapped in a new build. */
-let replaced = false;
+/** The file at `path` as device, inode, size and mtime; undefined if missing. */
+function fileIdentity(path: string): string | undefined {
+  try {
+    const { dev, ino, size, mtimeMs } = statSync(path);
+    return `${dev}:${ino}:${size}:${mtimeMs}`;
+  } catch {
+    return undefined;
+  }
+}
+
+/** The executable as this process started: the file VERSION describes. */
+const startedAs = fileIdentity(process.execPath);
 
 /**
- * Swaps `binary` in for this executable; on Windows the old one is renamed
- * aside first. The caller must hold the install metadata lock.
+ * True if another dh has replaced the executable since this process started,
+ * so VERSION no longer describes the installed build.
  */
-export async function replaceExecutable(binary: Uint8Array): Promise<void> {
+export const executableChanged = (): boolean =>
+  fileIdentity(process.execPath) !== startedAs;
+
+/**
+ * Writes `binary` beside this executable. Committing swaps it in (on Windows,
+ * renaming the old one aside first) and needs the install metadata lock.
+ */
+export async function stageExecutable(binary: Uint8Array): Promise<Staged> {
   const exe = process.execPath;
   // Per-process name, so concurrent updates never rename each other's half-written file.
   const staged = `${exe}.${process.pid}.new`;
+  const discard = () => rm(staged).catch(() => {});
   try {
     await writeFile(staged, binary, { mode: 0o755 });
-    if (process.platform !== "win32") {
-      await chmod(staged, 0o755);
-      await rename(staged, exe);
-      replaced = true;
-      return;
-    }
-    // A running .exe can't be overwritten, but it can be renamed.
-    const old = `${exe}.old`;
-    await rm(old).catch(() => {});
-    await rename(exe, old);
-    try {
-      await rename(staged, exe);
-    } catch (e) {
-      await rename(old, exe);
-      throw e;
-    }
-    replaced = true;
+    if (process.platform !== "win32") await chmod(staged, 0o755);
   } catch (e) {
-    await rm(staged).catch(() => {});
+    await discard();
     throw e;
   }
+  return {
+    discard,
+    async commit() {
+      if (process.platform !== "win32") {
+        await rename(staged, exe);
+        return;
+      }
+      // A running .exe can't be overwritten, but it can be renamed.
+      const old = `${exe}.old`;
+      await rm(old).catch(() => {});
+      await rename(exe, old);
+      try {
+        await rename(staged, exe);
+      } catch (e) {
+        await rename(old, exe);
+        throw e;
+      }
+    },
+  };
 }
 
 /** Minimum time between update checks: `$DH_UPDATE_INTERVAL` hours, else the default. */
@@ -186,6 +209,13 @@ export async function download(
   return binary;
 }
 
+let skipped = false;
+
+/** Skips the auto-update after this command: `dh channel use` is its own update check. */
+export function skipAutoUpdate(): void {
+  skipped = true;
+}
+
 /**
  * Runs after every command in a compiled binary: if a check is due, fetches
  * the followed channel's manifest and installs its build if the version
@@ -200,8 +230,7 @@ export async function autoUpdate(): Promise<void> {
   }
   if (CHANNEL === DEV_CHANNEL) return;
   if (process.env.DH_AUTO_UPDATE === "off") return;
-  // `dh channel use` already installed its channel's build; VERSION is now stale.
-  if (replaced) return;
+  if (skipped) return;
   const meta = await readMeta();
   if (!(await claimCheck(meta.lastUpdateCheck))) return;
 
@@ -212,21 +241,32 @@ export async function autoUpdate(): Promise<void> {
   if (!manifest.binaries[PLATFORM]) return;
   const binary = await download(manifest, url);
   if (!binary) return;
-  // Swap under the dh.meta lock, and only if the install still follows the
-  // channel this manifest came from: a `dh channel use` in another terminal may
-  // have switched it during the download. A busy lock means another dh is
-  // swapping or saving; the next check tries again.
-  const swapped = await withMetaLock(
-    async () => {
-      const now = followedChannel(await readMeta());
-      if (now !== channel) {
-        debug(`channel changed to ${now} during the update; not installing`);
-        return false;
-      }
-      await replaceExecutable(binary);
-      return true;
-    },
-    { wait: false },
-  );
-  if (swapped) err(`Updated ${BIN} ${VERSION} → ${manifest.version}`);
+  const build = await stageExecutable(binary);
+  try {
+    // Swap under the dh.meta lock, and only if the install still follows the
+    // channel this manifest came from and still runs this process's build: a
+    // `dh channel use` in another terminal may have switched both during the
+    // download. A busy lock means another dh is swapping or saving; the next
+    // check tries again.
+    const swapped = await withMetaLock(
+      async () => {
+        const now = followedChannel(await readMeta());
+        if (now !== channel) {
+          debug(`channel changed to ${now} during the update; not installing`);
+          return false;
+        }
+        if (executableChanged()) {
+          debug("another dh replaced the executable; not installing");
+          return false;
+        }
+        await build.commit();
+        return true;
+      },
+      { wait: false },
+    );
+    if (swapped) err(`Updated ${BIN} ${VERSION} → ${manifest.version}`);
+  } finally {
+    // Gone once committed.
+    await build.discard();
+  }
 }

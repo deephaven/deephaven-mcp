@@ -219,8 +219,8 @@ flowchart LR
 Each CLI's channel comes from its `dh.meta`, else `release`. Channel releases keep their names forever while their tag and manifest move on each publish; versioned releases never change. `cli-v3.1.0` is an older release that no channel release names anymore: it can still be downloaded, but no CLI updates to it.
 
 1. **Pick a channel:** `channel` in the install metadata file, else `release`.
-2. **Check after a command finishes, at most once per `DH_UPDATE_INTERVAL`** (default 24 hours; never with `DH_AUTO_UPDATE=off`): fetch `releases/download/cli-channel-<channel>/manifest.json`.
-3. **If the manifest's version differs from its own,** download the binary for this platform, verify its SHA-256, and replace itself, unless `dh.meta`'s channel changed meanwhile (a `dh channel use` in another terminal). The check and the swap happen under the same lock that guards `dh.meta`, so the installed build always matches the saved channel.
+2. **Check after a command finishes, at most once per `DH_UPDATE_INTERVAL`** (default 24 hours; never with `DH_AUTO_UPDATE=off`, and never after `dh channel use`, which is its own check): fetch `releases/download/cli-channel-<channel>/manifest.json`.
+3. **If the manifest's version differs from its own,** download the binary for this platform, verify its SHA-256, and replace itself, unless `dh.meta`'s channel changed or another `dh` replaced the executable meanwhile (a `dh channel use` in another terminal). The check and the swap happen under the same lock that guards `dh.meta`, so the installed build always matches the saved channel.
 
 - **No higher-or-lower comparison.** Any difference installs, so switching channels can move to a lower version.
 - **Install on a channel:** `curl -fsSL https://github.com/deephaven/deephaven-mcp/releases/download/cli-channel-release/install.sh | DH_CHANNEL=rc sh`. The script installs that channel's latest build and saves the channel in the metadata file. `DH_CHANNEL` is read only by the install script; the CLI ignores it. Any copy of the script behaves the same; without `DH_CHANNEL` it installs `release`. An unpublished channel fails with "no channel", and an invalid name fails before anything downloads.
@@ -228,7 +228,7 @@ Each CLI's channel comes from its `dh.meta`, else `release`. Channel releases ke
 - **Switch an existing install:** `dh channel use <channel>` follows the CLI's noun + `use` pattern (`dh auth use <profile>`).
   1. Checks the channel: one that hasn't been published fails with `channel_not_found`, and nothing is saved.
   2. Downloads and verifies the channel's build if its version differs, ignoring the interval and `DH_AUTO_UPDATE`. If the download fails, nothing is saved; run it again.
-  3. Saves the channel in `dh.meta` and replaces the executable together, under the lock that guards `dh.meta`.
+  3. Saves the channel in `dh.meta` and replaces the executable together, under the lock that guards `dh.meta`. Both files are written first and then renamed into place, so a failed write changes neither. If another `dh` replaced the executable meanwhile, it fails and changes nothing; run it again.
 
   Run on the channel already followed, it's a manual update; on a pinned install, it moves to the channel's current build, which stays put while `DH_AUTO_UPDATE=off` is still set. `dh channel use release` switches back. Dev builds refuse `dh channel use`.
 - **Show the channels:** `dh channel` lists `release` and `rc` with their current versions and marks the one the install follows; an install on any other channel shows it as a third row. Other channels are never listed, so neither people nor agents pick an experiment without being given its name. If the running build is from another channel, it names both and gives the `dh channel use` command to fix it; on a dev build it prints `dev (never updates)`.
