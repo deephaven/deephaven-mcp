@@ -98,28 +98,31 @@ to `build()`, and drops the `package.json` version check. Base URLs stay
 tagged (`releases/download/<tag>/`). Install scripts are still attached to every
 versioned release.
 
-**`scripts/publish.ts <tag> <dir>`**, run by the workflow with `GH_TOKEN`. Tags
-and the branch-head check use `git` against the checkout's `origin`, so they can
-be tested against a local bare repository; only release objects use `gh`:
+**`scripts/publish.ts <tag> <dir>`**, run by the workflow with `GH_TOKEN`. The
+channel tag and the branch-head check use `git` against the checkout's
+`origin`, so they can be tested against a local bare repository; releases (and
+the versioned tag) use `gh`:
 
-1. Versioned tag: `git push origin $GITHUB_SHA:refs/tags/<tag>`.
-2. Versioned release: `gh release create <tag> <dir>/* --verify-tag
-   --latest=false --generate-notes [--notes-start-tag <start>]`, plus
-   `--prerelease` unless the channel is `release`.
-3. Newest-commit check: `git ls-remote origin refs/heads/cli-channel/<channel>`
+1. Versioned tag and release, in one call: `gh release create <tag> <dir>/*
+   --target $GITHUB_SHA --latest=false --generate-notes
+   [--notes-start-tag <start>]`, plus `--prerelease` unless the channel is
+   `release`. GitHub creates the tag with the release, so a failed create
+   leaves no `cli-v*` tag behind; the tag ruleset would block deleting one,
+   and `next-version` would count it as released.
+2. Newest-commit check: `git ls-remote origin refs/heads/cli-channel/<channel>`
    must name `$GITHUB_SHA`. If not, print
    `cli-channel/<channel> moved on; channel release unchanged` and exit 0.
-4. Channel tag: `git push --force origin $GITHUB_SHA:refs/tags/cli-channel-<channel>`.
-5. Channel release `cli-channel-<channel>`:
+3. Channel tag: `git push --force origin $GITHUB_SHA:refs/tags/cli-channel-<channel>`.
+4. Channel release `cli-channel-<channel>`:
    - Missing: `gh release create cli-channel-<channel> --verify-tag
      --prerelease --latest=false --title "<title>" --notes "<notes>"`.
    - Exists: `gh release edit cli-channel-<channel> --title "<title>"`.
    - Upload: for channel `release` only, `install.sh` and `install.ps1` first;
      then always `manifest.json` last, each with `gh release upload … --clobber`.
-   - `<title>`: `<channel> channel (currently <tag>)`, e.g.
-     `rc channel (currently cli-v3.1.1-rc.2)`.
-   - `<notes>`: `Moving release for the <channel> channel. Its tag and
-     manifest.json are replaced on every publish. Do not delete.`
+   - `<title>`: `<channel> channel (<tag>)`, e.g. `rc channel (cli-v3.1.1-rc.2)`.
+   - `<notes>`: `Always points at the most recent <channel> build on the
+     cli-channel/<channel> branch. Its tag and manifest.json are replaced on
+     every publish. Do not delete.`
 
 `git push` authentication: the checkout keeps no credentials
 (`persist-credentials: false`), so when `GH_TOKEN` is set, `publish.ts` passes
@@ -146,13 +149,22 @@ Notes:
 - `concurrency: { group: "cli-release-${{ github.ref }}", cancel-in-progress: false }`.
   GitHub keeps only the newest pending run per group and cancels older pending
   ones, which is what we want: the newest commit is the one that should publish.
-- Jobs: `ci` (reuse `ci.yml`), then `release` on `macos-latest` (darwin
-  codesign), `timeout-minutes: 15`, `permissions: { contents: write,
+- Jobs: `ci` (reuse `ci.yml` with `skip-macos: true`), then `release` on
+  `ubuntu-latest`, `timeout-minutes: 15`, `permissions: { contents: write,
   pull-requests: read }`. No `environment`: the job publishes as soon as the
   merge lands, with no deployment approval. Review happens on the PR (required
   on `release`).
+- `ci.yml` gets a `workflow_call` input `skip-macos` (boolean, default
+  `false`) that drops `macos-latest` from the `test` matrix. Gotcha: on
+  `pull_request` and `push`, `inputs` is empty, and `null == false` is true in
+  expressions, so test the input's truthiness (`inputs.skip-macos && …`), never
+  `== false`.
 - Steps:
   1. Checkout with `fetch-depth: 0` (all tags) and `persist-credentials: false`.
+     Then install `rcodesign` 0.29.0 (`apple-codesign-0.29.0-x86_64-unknown-linux-musl.tar.gz`
+     from `indygreg/apple-platform-rs`, SHA-256 checked) onto `PATH`:
+     `build.ts` signs the darwin binaries with `codesign` on macOS and
+     `rcodesign sign` elsewhere, and `release.ts` fails if neither is there.
   2. Only on `cli-channel/release`, before anything is built or published:
      `bun scripts/release-check.ts origin "$GITHUB_SHA"`
      (`GH_TOKEN: ${{ github.token }}`). It reads
@@ -170,9 +182,11 @@ Notes:
   6. `bun run publish "$TAG" dist` with `GH_TOKEN: ${{ github.token }}`.
 
 **`.github/workflows/release-checks.yml`** (new): on `pull_request` to
-`cli-channel/release`, two jobs whose names are the required-check names. Both
-run `scripts/release-check.ts`, which imports nothing, so the jobs only set up
-Bun (no `bun install`); the workflow in `release.yml` uses it too:
+`cli-channel/release`, one job, `release-pr`, whose name is the required check.
+It checks out the PR head with `fetch-depth: 0` and sets up Bun (no
+`bun install`: `scripts/release-check.ts` imports nothing; `release.yml` uses it
+too), then runs two steps. `release-contains` has `if: ${{ !cancelled() }}`, so
+it runs even when `release-source` fails:
 
 - `release-source`: `bun scripts/release-check.ts source "$HEAD_REF" "$HEAD_REPO"`
   with `github.head_ref` and `github.event.pull_request.head.repo.full_name`;
@@ -181,8 +195,7 @@ Bun (no `bun install`); the workflow in `release.yml` uses it too:
   cli-channel/release must come from cli-channel/rc or a hotfix/* branch in
   this repo`. Comparing with `GITHUB_REPOSITORY` rather than a fixed name keeps
   the check working on a fork, for PRs within that fork.
-- `release-contains`: checkout the PR head with `fetch-depth: 0`, then
-  `bun scripts/release-check.ts contains`, which runs
+- `release-contains`: `bun scripts/release-check.ts contains`, which runs
 
   ```sh
   git log --no-merges --cherry-pick --right-only --format='%h %s' HEAD...origin/cli-channel/release
@@ -214,8 +227,9 @@ Bun (no `bun install`); the workflow in `release.yml` uses it too:
 - `DH_INSTALL_VERSION` accepts `3.1.1`, `v3.1.1` or `cli-v3.1.1` (pre-releases
   too) and normalizes to `cli-v…`.
 - After installing, always write the metadata file fresh:
-  `{"channel":"<channel>"}` to `<dir>/dh.meta` (`dh.exe.meta` on Windows), via a
-  temp file and rename.
+  `{"channel":"<channel>","version":"<version>"}` to `<dir>/dh.meta`
+  (`dh.exe.meta` on Windows), via a temp file and rename. `<version>` is the
+  installed build's version, without `cli-v` or `v` (`3.1.1-rc.2`).
   - Gotcha: in Windows PowerShell 5.1, `Set-Content -Encoding utf8` writes a
     BOM, which `JSON.parse` rejects. Use
     `[IO.File]::WriteAllText($path, $json, [Text.UTF8Encoding]::new($false))`.
@@ -340,22 +354,28 @@ Bun (no `bun install`); the workflow in `release.yml` uses it too:
 
 ### Repo setup
 
-Manual, by a repo admin; the Developer Guide records it. Do it on the real repo
-only after PR 3 merges: builds published before then lack per-channel config,
-so an `rc` build would share the `release` config folder. Until then, publish
-only to a fork.
+The repo settings and rulesets are Terraform in `deephaven/infra`
+(`terraform/github.tf`); they can merge before this stack, since the rulesets
+match no existing branch or tag. Creating the branches is manual, by a repo
+admin, and only after PR 3 merges: builds published before then lack
+per-channel config, so an `rc` build would share the `release` config folder.
+Until then, publish only to a fork, with the same setup made by hand. The
+Developer Guide records it.
 
-- Create `cli-channel/release` and `cli-channel/rc` from `v3_rewrite`.
+- Allow merge commits for the repo; a ruleset keeps PRs into `main` and
+  `mcp2` squash-only.
 - Branch ruleset on `cli-channel/**`: block force pushes and deletion; require
   a pull request with 0 approvals and allow only merge commits (no squash or
-  rebase).
+  rebase); require the checks `check`, `test (ubuntu-latest)` and
+  `test (windows-latest)`.
 - Branch ruleset on `cli-channel/release`: require a pull request with an
-  approving review, and require the checks `release-source` and
-  `release-contains`.
+  approving review, and require the checks `release-pr` and
+  `test (macos-latest)`.
 - Tag ruleset on `cli-v*`: block updates and deletion.
-- Tag ruleset on `cli-channel-*`: block updates and deletion, with GitHub
-  Actions as the only bypass actor. Verify on a fork that the workflow can
-  still move the tag; if it can't, use a GitHub App token for that step.
+- Create `cli-channel/release` and `cli-channel/rc` from `v3_rewrite`.
+- No ruleset on `cli-channel-*` tags: a ruleset can't let only the workflow
+  move them (GitHub rejects its Actions app as a bypass actor), and a deleted
+  one only takes its channel down until it's republished.
 - Delete the old `release` environment; the workflow no longer references it.
 
 ## Stack
@@ -379,58 +399,90 @@ Each item is a behavior the implementation must show. IDs (`channels-<pr>-<n>`)
 are stable so tests can reference them: numbers are append-only, and a removed
 or moved item's ID isn't reused.
 
+Each PR's group ends with a Proof table: where a reviewer can confirm each
+item without reading the implementation. Tests carry their item's ID in their
+name, so `bun test -t channels-<pr>` runs them all.
+
 ### PR 2: Publishing
 
-- [ ] **channels-pub-1** Next versions match the next-version table in section
+- [x] **channels-pub-1** Next versions match the next-version table in section
       1, and tags parse as in Tags: `cli-v3.1.1-alpha-1.0` is channel `alpha-1`,
       build `0`; the same tag with a leading zero, `cli-v03.1.1-alpha-1.0` or
       `cli-v3.01.1-alpha-1.0`, is ignored (not valid semver).
-- [ ] **channels-pub-2** Release notes start where Release-notes start tag
+- [x] **channels-pub-2** Release notes start where Release-notes start tag
       (section 1) says: at `cli-v3.1.0` for `cli-v3.1.1`, and for
       `cli-v3.1.1-rc.0` when only `cli-v3.1.0` exists; at `cli-v3.1.1-rc.0` for
       `cli-v3.1.1-rc.1`.
-- [ ] **channels-pub-3** A publish creates the versioned tag and release first.
+- [x] **channels-pub-3** A publish creates the versioned tag and release first.
       If the branch has moved on, it stops there; otherwise it moves
       `cli-channel-<channel>` to the commit, creates or retitles that release,
       and uploads `manifest.json` last (after the install scripts on `release`).
-- [ ] **channels-pub-4** `cli-channel/release` publishes only the merge of a PR
+- [x] **channels-pub-4** `cli-channel/release` publishes only the merge of a PR
       from this repo's `cli-channel/rc` or `hotfix/*`; any other commit,
       including a merged PR from another repo's branch of the same name,
       publishes nothing.
-- [ ] **channels-pub-5** `release-source` passes only PRs from this repo's
+- [x] **channels-pub-5** `release-source` passes only PRs from this repo's
       `cli-channel/rc` or `hotfix/*`, so a PR from a fork's `cli-channel/rc`
       fails. `release-contains` fails while a change already on
       `release` is missing from the PR's branch, such as a hotfix not yet merged
       through `v3_rewrite` into `rc`, or an earlier hotfix missing from a later
       hotfix's branch, and passes once it's there.
-- [ ] **channels-pub-6** The install scripts (`install.sh`, `install.ps1`) match
+- [x] **channels-pub-6** The install scripts (`install.sh`, `install.ps1`) match
       Installing on a channel in `docs/CHANNELS.md`: `release` by default;
       `DH_CHANNEL` picks the channel and is saved in `dh.meta`; an unpublished
       channel fails with `no channel`; an invalid name or `dev` fails before any
       download; `DH_INSTALL_VERSION` accepts `3.1.1`, `v3.1.1` and `cli-v3.1.1`.
-- [ ] **channels-pub-7** (Manual) Publishing works end to end on a fork with the
+- [x] **channels-pub-7** (Manual) Publishing works end to end on a fork with the
       repo setup applied, with every PR made within the fork (GitHub's new-PR
       page defaults the base to the upstream repo; switch it to the fork):
   1. Merge a PR into `cli-channel/rc` → `cli-v<x>-rc.0` released as a
      pre-release, not latest; `cli-channel-rc` exists, titled
-     `rc channel (currently …)`, its tag on the merge commit.
+     `rc channel (…)`, its tag on the merge commit.
   2. Merge another → `rc.1`; `cli-channel-rc` moved to the new commit and sits
      next to `rc.1` on the Releases page.
-  3. PR `cli-channel/rc` → `cli-channel/release`: both checks pass; merge
-     → `cli-v<x>` released with no deployment approval, `cli-channel-release`
-     carries the install scripts.
+  3. PR `cli-channel/rc` → `cli-channel/release`: the `release-pr` check
+     passes, and the PR can't merge until `test (macos-latest)` passes;
+     merge → `cli-v<x>` released, `cli-channel-release` carries the install
+     scripts. On a Mac, its `darwin-x64` and `darwin-arm64` binaries pass
+     `codesign -v` and run `--version`.
   4. A PR from any other branch, or from another repo's `cli-channel/rc`,
      fails `release-source`. A hotfix PR into
      release passes; the next rc PR fails `release-contains` until the fix is
-     merged into `v3_rewrite` and then `rc`. A second hotfix branched before
-     the first reached `v3_rewrite` fails `release-contains`; branched after,
-     it passes.
-  5. An admin's direct push to `cli-channel/release` fails the release job's
-     PR check and publishes nothing.
+     merged into `v3_rewrite` (with a merge commit, not a squash) and then
+     `rc`. A second hotfix branched before the first reached `v3_rewrite`
+     fails `release-contains`; branched after, from the `merge-base` in
+     Hotfixes step 1, it passes.
+  5. A direct push to `cli-channel/release` (rulesets switched off for it)
+     fails the release job's PR check and publishes nothing.
   6. The repo's `releases/latest` never changes.
-- [ ] **channels-pub-8** The docs match the implementation.
+  7. An rc PR merges, and publishes, with `test (macos-latest)` still pending
+     or failed. Pushing a new `cli-channel/alpha-<id>` branch publishes only
+     after its `ci` job's Linux and Windows tests pass.
+
+  Done on `bmingles-org/deephaven-mcp`. Not run there: step 4's PR from another
+  repo's `cli-channel/rc` (covered by `release_check.test.ts`), and a release
+  PR unblocked by a passing macOS check (free forks get no macOS runners; the
+  block itself was shown, and upstream CI runs macOS).
+- [x] **channels-pub-8** The docs match the implementation.
 - [ ] **channels-pub-9** `bun run check` passes; `bun test` passes on Linux,
       macOS and Windows.
+
+#### Proof
+
+| Item | Proven by |
+| --- | --- |
+| pub-1 | `tests/channel.test.ts`: `[channels-pub-1]` parseTag, nextVersion, next-version script |
+| pub-2 | `tests/channel.test.ts`: `[channels-pub-2]` notesStartTag |
+| pub-3 | `tests/publish.test.ts`: `[channels-pub-3]` publish (Unix only) |
+| pub-4 | `tests/release_check.test.ts`: `[channels-pub-4]` release origin (Unix only). That `release.yml` runs this check before publishing is shown by pub-7 step 5. |
+| pub-5 | `tests/release_check.test.ts`: `[channels-pub-5]` release-source; release-contains (Unix only) |
+| pub-6 | `tests/auto_update.test.ts`: `[channels-pub-6]`; runs `install.sh` on Linux and macOS, `install.ps1` on Windows |
+| pub-7 | Manual, on a fork with the repo setup applied; record the results in the PR. |
+| pub-8 | Review `docs/CHANNELS.md` and `docs/RELEASE_ARCHITECTURE.md` against the code |
+| pub-9 | CI: the `check` job and the `test` job's ubuntu, macos and windows runs (`.github/workflows/ci.yml`) |
+
+Unix only: these tests use a fake `gh` written in sh and are skipped on
+Windows.
 
 ### PR 3: CLI
 

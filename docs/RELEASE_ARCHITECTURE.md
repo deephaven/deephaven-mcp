@@ -141,7 +141,7 @@ gitGraph
 
 1. Branch `hotfix/<name>` from the last released `v3_rewrite` commit: `git merge-base origin/cli-channel/release origin/v3_rewrite`. If an earlier hotfix hasn't been merged into `v3_rewrite` yet, do step 3 for it first; otherwise the new branch lacks that fix and `release-contains` rejects it.
 2. PR it into `release`. It ships as `3.1.1`.
-3. Merge it into `v3_rewrite`, then `v3_rewrite` into `rc` as usual.
+3. Merge it into `v3_rewrite` with a merge commit, not a squash, so the hotfix commit itself is on `v3_rewrite` and the next hotfix branches from after it (step 1). Then merge `v3_rewrite` into `rc` as usual.
 4. Promote `rc` as usual. Until the fix reaches `rc`, `release-contains` blocks the promotion, so a hotfix can't be left out by accident.
 
 ## What a publish does
@@ -149,7 +149,7 @@ gitGraph
 A publish starts when something is merged or pushed to a `cli-channel/<channel>` branch; nothing else publishes. On `release`, the workflow first checks that the pushed commit is the merge of a PR from `cli-channel/rc` or `hotfix/*`, and publishes nothing otherwise (see [Rules](#rules)). Each publish updates two GitHub releases:
 
 - **Versioned release** (`cli-v3.1.1-rc.2`, `cli-v3.1.1`): created new, never changed afterwards. Holds the binaries, `manifest.json`, `SHA256SUMS` and the install scripts. Created with `--latest=false`, so `releases/latest` stays with the Python MCP releases.
-- **Channel release** (`cli-channel-rc`, `cli-channel-release`): one per channel, same name forever, created on the channel's first publish. Each publish moves its tag to the published commit, replaces its `manifest.json` to point at the new versioned release, and updates its title to show the current build, for example `rc channel (currently cli-v3.1.1-rc.2)`. The `release` channel's release also carries `install.sh` and `install.ps1`, which the install one-liners download. GitHub dates a release by its tag's commit, so the channel release sits next to its current build on the Releases page.
+- **Channel release** (`cli-channel-rc`, `cli-channel-release`): one per channel, same name forever, created on the channel's first publish. Each publish moves its tag to the published commit, replaces its `manifest.json` to point at the new versioned release, and updates its title to show the current build, for example `rc channel (cli-v3.1.1-rc.2)`. The `release` channel's release also carries `install.sh` and `install.ps1`, which the install one-liners download. GitHub dates a release by its tag's commit, so the channel release sits next to its current build on the Releases page.
 
 Every channel runs the same steps:
 
@@ -162,7 +162,7 @@ flowchart TB
     ver["Compute version<br/>last release + patch<br/>+ -#lt;channel#gt;.#lt;build#gt; suffix<br/>for non-release channels<br/>rc: 3.1.0 → 3.1.1-rc.2<br/>release: 3.1.0 → 3.1.1"] --> build["Build CLI binaries<br/>for each platform"] --> rel["Tag + GitHub release<br/>cli-v3.1.1-rc.2"]
   end
   tip{"Newest commit<br/>on the branch?"}
-  ptr[("Update channel release cli-channel-#lt;channel#gt;<br/>move its tag here · replace manifest.json<br/>title: rc channel (currently cli-v3.1.1-rc.2)")]
+  ptr[("Update channel release cli-channel-#lt;channel#gt;<br/>move its tag here · replace manifest.json<br/>title: rc channel (cli-v3.1.1-rc.2)")]
   push --> ci
   ci --> tip
   tip -- yes --> ptr
@@ -283,7 +283,7 @@ Patch bumps are automatic. For a minor or major bump, a PR sets `version` in `pa
 ### Labels and names
 
 - **A pre-release version is a guess at the release it leads to.** `3.1.1-rc.1` means "would be `3.1.1` if released now". If a hotfix ships `3.1.1` first, the rc work is released as `3.1.2`, so the `3.1.1-rc.N` builds never became `3.1.1`. That's harmless: CLIs only check whether a version differs, never which is higher.
-- **Channel names match `^[a-z][a-z0-9-]*$`.** Hyphens are fine: `3.1.1-alpha-bar.0` is valid semver. `dev` is reserved for builds run from source or built locally.
+- **Channel names match `^[a-z][a-z0-9-]*$`, at most 40 characters.** Hyphens are fine: `3.1.1-alpha-bar.0` is valid semver. `dev` is reserved for builds run from source or built locally.
 
 ## Rules
 
@@ -291,15 +291,15 @@ Patch bumps are automatic. For a minor or major bump, a PR sets `version` in `pa
 | --- | --- |
 | Channels only move forward | Branch ruleset on `cli-channel/**`: no force-push, no deletion |
 | Who can publish | Standard repo permissions: anyone with write access can merge into a channel branch, including creating an `alpha-<id>` one |
-| `release` only takes a reviewed PR from `rc` or a hotfix | Ruleset on `cli-channel/release`: an approving review is required, and it's the sign-off. Required status check `release-source`: the PR must come from this repo's `cli-channel/rc` or a `hotfix/*` branch, not a fork's. The release workflow: publishes only if the pushed commit is the merge of such a PR, so a stray direct push never reaches users |
-| A release never leaves out a released commit | Required status check `release-contains` |
-| Channel branches keep their history | Branch ruleset on `cli-channel/**`: changes go through a PR (no approval needed outside `release`) merged with a merge commit, never squash or rebase. The source branch stays an ancestor, so each merge's diff shows only what's new and `release-contains` can find hotfixes. Feature PRs into `v3_rewrite` still squash |
+| `release` only takes a reviewed PR from `rc` or a hotfix | Ruleset on `cli-channel/release`: an approving review is required, and it's the sign-off. Required status check `release-pr`, step `release-source`: the PR must come from this repo's `cli-channel/rc` or a `hotfix/*` branch, not a fork's. The release workflow: publishes only if the pushed commit is the merge of such a PR, so a stray direct push never reaches users |
+| A release never leaves out a released commit | Required status check `release-pr`, step `release-contains` |
+| Channel branches keep their history | Branch ruleset on `cli-channel/**`: changes go through a PR (no approval needed outside `release`) merged with a merge commit, never squash or rebase. The source branch stays an ancestor, so each merge's diff shows only what's new and `release-contains` can find hotfixes. Feature PRs into `v3_rewrite` still squash; hotfix PRs into it use a merge commit (see [Hotfixes](#hotfixes)) |
+| Every build is tested | Required status checks on `cli-channel/**` PRs: `check` and the Linux and Windows tests. `cli-channel/release` also requires the macOS tests; other channels don't, because macOS jobs can wait a long time for a hosted runner, or be cancelled when none is free. Each publish reruns `check` and the Linux and Windows tests first, which also covers a new `alpha-<id>` branch's first build |
 | Version tags never change | Tag ruleset on `cli-v*`: no update, no deletion |
-| Only CI moves channel tags | Tag ruleset on `cli-channel-*`: no update or deletion, except by the release workflow |
 
 A stale `release-contains` pass is harmless: if a hotfix lands on `release` after an `rc` PR's checks ran, merging that PR still keeps the hotfix (a conflict would block the merge), and the next promotion fails until the hotfix reaches `rc`.
 
-Merging publishes; there's no separate deployment approval after the PR's review. Repo admins can bypass these rules, but an accidental direct push to `release` still won't publish: the workflow only publishes merged `rc` or hotfix PRs.
+Merging publishes; there's no separate deployment approval after the PR's review. A direct push to `release` still won't publish: the workflow only publishes merged `rc` or hotfix PRs.
 
 `release-contains` fails a release PR if the branch is missing any change already on `release`. It matches commits by patch, so cherry-picked fixes count. It doesn't catch a fix undone by a later conflict resolution:
 

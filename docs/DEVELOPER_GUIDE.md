@@ -19,7 +19,9 @@ bun run check            # Biome format + lint, and tsc type-check
 ```
 
 CI (`.github/workflows/ci.yml`) runs `check` on Ubuntu and `test` on Ubuntu,
-macOS and Windows for every pull request and push to `main`.
+macOS and Windows for every pull request and push to `main` or `v3_rewrite`.
+Each publish runs it again without macOS: macOS jobs can wait a long time for a
+hosted runner, or be cancelled when none is free.
 
 ## How auto-update works
 
@@ -76,7 +78,7 @@ publish creates, is in [Release architecture](RELEASE_ARCHITECTURE.md).
   merge it with a merge commit. PRs into every `cli-channel/*` branch use merge
   commits, never squash.
 - **Release:** open a PR from `cli-channel/rc` into `cli-channel/release`. The
-  `release-source` and `release-contains` checks must pass; merging publishes.
+  `release-pr` check and the macOS tests must pass; merging publishes.
 - **Experiment:** push a new `cli-channel/alpha-<id>` branch to create the
   channel, then merge a feature branch into it with a PR.
 - **Hotfix:** follow [Hotfixes](RELEASE_ARCHITECTURE.md#hotfixes).
@@ -93,6 +95,11 @@ publish creates, is in [Release architecture](RELEASE_ARCHITECTURE.md).
   version and completes the channel release. Don't re-run an older commit's
   run: it never moves the channel, and while the newest commit's run is still
   pending, starting it cancels that run, so nothing publishes the newest commit.
+- **Deleted channel tag:** `cli-channel-*` tags aren't protected by a ruleset
+  (GitHub can't let only the workflow move them). If one is deleted, its
+  channel release becomes a draft and installs and updates on that channel
+  fail. Delete the draft release, then re-run the channel's newest Release run
+  as for a failed publish; it recreates the tag and the channel release.
 
 To try a published channel's build in an existing install without changing its
 saved channel (this replaces the binary when the versions differ, and the next
@@ -108,18 +115,39 @@ To leave the main install untouched, install a second copy instead:
 
 ### Repo setup
 
-Done once by a repo admin:
+The repo's settings and rulesets are managed with Terraform in
+`deephaven/infra` (`terraform/github.tf`, the `deephaven-mcp` resources);
+change them there, not in GitHub's settings. They are:
 
-- Create `cli-channel/release` and `cli-channel/rc` from `v3_rewrite`.
+- Merge commits allowed for the repo, with a ruleset keeping PRs into `main`
+  and `mcp2` squash-only.
 - Branch ruleset on `cli-channel/**`: block force pushes and deletion; require
   a pull request with 0 approvals and allow only merge commits (no squash or
-  rebase).
+  rebase); require the checks `check`, `test (ubuntu-latest)` and
+  `test (windows-latest)`.
 - Branch ruleset on `cli-channel/release`: require a pull request with an
-  approving review, and require the checks `release-source` and
-  `release-contains`.
+  approving review, and require the checks `release-pr` and
+  `test (macos-latest)`.
 - Tag ruleset on `cli-v*`: block updates and deletion.
-- Tag ruleset on `cli-channel-*`: block updates and deletion, with GitHub Actions
-  as the only bypass actor.
+
+Then a repo admin creates `cli-channel/release` and `cli-channel/rc` from
+`v3_rewrite`.
+
+On a fork, set these up by hand instead: allow merge commits (Settings →
+General) and create the three `cli-*` rulesets (Settings → Rules →
+Rulesets).
+
+### Moving the trunk
+
+The trunk, where features land and `rc` is promoted from, is `v3_rewrite` for
+now. When it moves to `main`:
+
+- Set `TRUNK_BRANCH` in `scripts/release-check.ts` to `main`. It names the
+  trunk in the `release-contains` hint, and the tests use it.
+- Remove `v3_rewrite` from the `push` branches in `.github/workflows/ci.yml`.
+- Replace `v3_rewrite` in `docs/DEVELOPER_GUIDE.md` and
+  `docs/RELEASE_ARCHITECTURE.md`, and remove this section.
+  `git grep v3_rewrite` should then find nothing outside `plans/`.
 
 ### Testing on a fork
 

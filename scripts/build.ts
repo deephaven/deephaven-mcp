@@ -2,6 +2,7 @@ import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import pkg from "../package.json" with { type: "json" };
+import { DEV_CHANNEL } from "../src/channel.ts";
 import { type Manifest, PLATFORM } from "../src/updater.ts";
 
 const ROOT = resolve(import.meta.dir, "..");
@@ -30,18 +31,36 @@ async function exec(cmd: string[]): Promise<void> {
   if ((await proc.exited) !== 0) throw new Error(`${cmd[0]} failed: ${cmd}`);
 }
 
+/**
+ * The command that ad-hoc signs a darwin binary here: codesign on macOS,
+ * rcodesign (apple-codesign) elsewhere, or undefined if neither is available.
+ */
+export function darwinSigner(): ((file: string) => string[]) | undefined {
+  if (process.platform === "darwin") {
+    return (file) => ["codesign", "--force", "--sign", "-", file];
+  }
+  // Without a key, rcodesign signs ad hoc and replaces any existing signature.
+  if (Bun.which("rcodesign")) return (file) => ["rcodesign", "sign", file];
+  return undefined;
+}
+
 // Bun appends the app to its own signed runtime, which invalidates that
-// signature for darwin-x64 (macOS may kill it at launch); codesign is macOS-only.
+// signature for darwin-x64 (macOS may kill it at launch).
 async function adhocSign(file: string): Promise<void> {
-  if (process.platform !== "darwin") {
-    console.warn(`warning: ${file} not re-signed; codesign needs macOS`);
+  const signer = darwinSigner();
+  if (!signer) {
+    console.warn(
+      `warning: ${file} not re-signed; needs codesign (macOS) or rcodesign`,
+    );
     return;
   }
-  await exec(["codesign", "--force", "--sign", "-", file]);
+  await exec(signer(file));
 }
 
 export interface BuildOptions {
   version?: string;
+  /** The channel baked into the binary; local builds are `dev`. */
+  channel?: string;
   /** GitHub `owner/repo` baked in as the default update source. */
   repository?: string;
   targets?: string[];
@@ -54,6 +73,7 @@ export async function build(
   outDir: string,
   {
     version = pkg.version,
+    channel = DEV_CHANNEL,
     repository = pkg.repository,
     targets = [PLATFORM],
     baseUrl = "",
@@ -81,6 +101,8 @@ export async function build(
       `DH_BUILD_VERSION=${JSON.stringify(version)}`,
       "--define",
       `DH_BUILD_REPOSITORY=${JSON.stringify(repository)}`,
+      "--define",
+      `DH_BUILD_CHANNEL=${JSON.stringify(channel)}`,
       "--outfile",
       output,
       join(ROOT, "src/main.ts"),

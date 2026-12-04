@@ -3,8 +3,13 @@ name: CI
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, v3_rewrite]
   workflow_call:
+    inputs:
+      skip-macos:
+        description: Leave macOS out of the test matrix.
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -28,7 +33,8 @@ jobs:
       # Let every OS finish so failures show whether they're platform-specific.
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, macos-latest, windows-latest]
+        # All three OSes, minus macOS when a caller passes skip-macos.
+        os: ${{ fromJSON(inputs.skip-macos && '["ubuntu-latest", "windows-latest"]' || '["ubuntu-latest", "macos-latest", "windows-latest"]') }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
