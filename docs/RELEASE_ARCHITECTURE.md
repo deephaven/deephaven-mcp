@@ -317,7 +317,7 @@ git log --no-merges --cherry-pick --right-only --format='%h %s' HEAD...origin/cl
 | `release-source`, `release-contains` and the publish-time PR check | [scripts/release-check.ts](../scripts/release-check.ts), run by [.github/workflows/release-checks.yml](../.github/workflows/release-checks.yml) and `release.yml` |
 | Update checks and installs | [src/updater.ts](../src/updater.ts) |
 | `dh.meta` | [src/install-meta.ts](../src/install-meta.ts) |
-| `dh channel`, `dh channel use` | [src/commands/channel/](../src/commands/channel/), [src/actions/channel/switch.ts](../src/actions/channel/switch.ts) |
+| `dh channel`, `dh channel use` | [src/commands/channel/](../src/commands/channel/), [src/actions/channel/](../src/actions/channel/) |
 | Config folder per channel | `configDir()` in [src/actions/auth/store.ts](../src/actions/auth/store.ts) |
 | Installing on a channel | [install.sh](../install.sh), [install.ps1](../install.ps1) |
 
