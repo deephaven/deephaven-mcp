@@ -104,8 +104,8 @@ async function install(
 ): Promise<void> {
   // A cancelled command exits once its cleanup finishes, without finishing
   // this function. So the cleanup waits for the staging write and any commit
-  // already under way (its renames, or a Windows rollback), then deletes the
-  // staged build if it is still there.
+  // already under way (writing dh.meta's temp file, the renames, or a Windows
+  // rollback), then deletes the staged build if it is still there.
   let staging: Promise<Staged | undefined> | undefined;
   let committing: Promise<void> | undefined;
   lifecycle.onCleanup(async () => {
@@ -129,8 +129,8 @@ async function install(
             `Run \`${BIN} channel use ${channel}\` again.`,
           );
         }
-        const meta = await stageMeta({ channel });
         committing = (async () => {
+          const meta = await stageMeta({ channel });
           try {
             await build?.commit();
           } catch (e) {
