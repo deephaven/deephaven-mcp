@@ -27,16 +27,17 @@ const sha256 = (text: string) =>
 
 /**
  * Runs `dh <args>` from source in a child process as an installed `channel`
- * build (version 3.1.0) at a temp executable path, with every
+ * build (version 3.1.0) at a temp executable path, its dh.meta saying
+ * `followed` and `installed` (as the install scripts write it), with every
  * `cli-channel-<name>` manifest fetch answered from `answers` (unlisted
  * channels 404). Any other manifest URL, such as `DH_UPDATE_URL`, answers
  * version 9.9.9. Each manifest's build for this platform is
- * {@link buildOf} its version. With `replaceExe`, each manifest fetch first
- * overwrites the executable with that text, as another dh's update would.
+ * {@link buildOf} its version. With `installDuring`, each manifest fetch first
+ * installs that version, as another dh's update would: the executable and
+ * dh.meta's `version`.
  * `interrupt: "download"` sends the process SIGINT 300 ms after a build
  * download; `interrupt: "commit"` sends it just before `dh.meta`'s rename
- * into place, which then waits 300 ms.
- * with `holdLock`, this process holds the dh.meta lock while dh runs.
+ * into place, which then waits 300 ms. With `holdLock`, this process holds the dh.meta lock while dh runs.
  * Returns the run and the executable's path.
  */
 async function dh(
@@ -46,7 +47,8 @@ async function dh(
     followed,
     answers = {},
     env = {},
-    replaceExe,
+    installed = "3.1.0",
+    installDuring,
     interrupt,
     holdLock = false,
   }: {
@@ -54,7 +56,9 @@ async function dh(
     followed?: string;
     answers?: Record<string, Answer>;
     env?: Record<string, string>;
-    replaceExe?: string;
+    /** dh.meta's `version`; null leaves it out. */
+    installed?: string | null;
+    installDuring?: string;
     interrupt?: "download" | "commit";
     holdLock?: boolean;
   } = {},
@@ -63,9 +67,13 @@ async function dh(
   dirs.push(tmp);
   const exe = join(tmp, "dh");
   await writeFile(exe, buildOf("3.1.0"));
-  if (followed) {
-    await writeFile(`${exe}.meta`, JSON.stringify({ channel: followed }));
-  }
+  await writeFile(
+    `${exe}.meta`,
+    JSON.stringify({
+      ...(followed ? { channel: followed } : {}),
+      ...(installed ? { version: installed } : {}),
+    }),
+  );
   // The builds the stub serves, by version; a failing build is left out.
   const builds: Record<string, { text: string; sha256: string }> = {};
   for (const answer of [...Object.values(answers), "9.9.9"]) {
@@ -88,7 +96,7 @@ async function dh(
     }));
     const answers = ${JSON.stringify(answers)};
     const builds = ${JSON.stringify(builds)};
-    const replaceExe = ${JSON.stringify(replaceExe ?? null)};
+    const installDuring = ${JSON.stringify(installDuring ?? null)};
     const interrupt = ${JSON.stringify(interrupt ?? null)};
     if (interrupt === "commit") {
       const fsp = await import("node:fs/promises");
@@ -115,7 +123,12 @@ async function dh(
         if (builds[asset] === undefined) throw new TypeError("fetch failed");
         return new Response(builds[asset].text);
       }
-      if (replaceExe !== null) await Bun.write(process.execPath, replaceExe);
+      if (installDuring !== null) {
+        const metaFile = process.execPath + ".meta";
+        const meta = JSON.parse(await Bun.file(metaFile).text());
+        await Bun.write(process.execPath, "build " + installDuring);
+        await Bun.write(metaFile, JSON.stringify({ ...meta, version: installDuring }));
+      }
       const name = /cli-channel-([^/]+)\\/manifest\\.json$/.exec(String(url))?.[1];
       const answer = name === undefined ? "9.9.9" : (answers[name] ?? 404);
       if (answer === "fail") throw new TypeError("fetch failed");
@@ -244,8 +257,9 @@ describe("[channels-cli-2] dh channel use", () => {
     // The auto-update after the command installs nothing more.
     expect(r.stderr).not.toContain("Updated dh");
     expect(await readFile(r.exe, "utf8")).toBe(buildOf("3.2.0-rc.3"));
-    expect(JSON.parse(await readFile(`${r.exe}.meta`, "utf8"))).toMatchObject({
+    expect(JSON.parse(await readFile(`${r.exe}.meta`, "utf8"))).toEqual({
       channel: "rc",
+      version: "3.2.0-rc.3",
     });
   });
 
@@ -310,23 +324,40 @@ describe("[channels-cli-2] dh channel use", () => {
     expect(await readFile(r.exe, "utf8")).toBe(buildOf("3.1.0"));
     expect(JSON.parse(await readFile(`${r.exe}.meta`, "utf8"))).toEqual({
       channel: "release",
+      version: "3.1.0",
     });
   });
 
-  test("another dh replacing the executable meanwhile changes nothing", async () => {
-    // Already current by this process's VERSION, but the file on disk is now another build.
+  test("another dh installing a build meanwhile changes nothing", async () => {
+    // Already current when it starts, but another dh installs rc's build before the commit.
     const r = await dh(["channel", "use", "rc", "-o", "json"], {
       followed: "release",
       answers: { rc: "3.1.0" },
-      replaceExe: buildOf("3.2.0-rc.3"),
+      installDuring: "3.2.0-rc.3",
     });
     expect(r.code).toBe(ERROR_CODES.internal.exit);
     expect(JSON.parse(r.stderr).error).toContain(
-      "Another dh replaced the executable",
+      "Another dh installed a build during the switch",
     );
     expect(await readFile(r.exe, "utf8")).toBe(buildOf("3.2.0-rc.3"));
     expect(JSON.parse(await readFile(`${r.exe}.meta`, "utf8"))).toEqual({
       channel: "release",
+      version: "3.2.0-rc.3",
+    });
+  });
+
+  test("an unknown installed version installs the channel's build", async () => {
+    // Same version as this build, but dh.meta doesn't say what's installed.
+    const r = await dh(["channel", "use", "rc"], {
+      followed: "release",
+      installed: null,
+      answers: { rc: "3.1.0" },
+    });
+    expect(r.code, r.stderr).toBe(0);
+    expect(r.stdout).toBe("✔ Following rc\n  Already on 3.1.0\n");
+    expect(JSON.parse(await readFile(`${r.exe}.meta`, "utf8"))).toEqual({
+      channel: "rc",
+      version: "3.1.0",
     });
   });
 
@@ -344,6 +375,7 @@ describe("[channels-cli-2] dh channel use", () => {
       expect(await readFile(r.exe, "utf8")).toBe(buildOf("3.1.0"));
       expect(JSON.parse(await readFile(`${r.exe}.meta`, "utf8"))).toEqual({
         channel: "release",
+        version: "3.1.0",
       });
       const left = (await readdir(r.dir)).filter(
         (name) => name.endsWith(".new") || name.endsWith(".tmp"),
@@ -365,6 +397,7 @@ describe("[channels-cli-2] dh channel use", () => {
       expect(await readFile(r.exe, "utf8")).toBe(buildOf("3.2.0-rc.3"));
       expect(JSON.parse(await readFile(`${r.exe}.meta`, "utf8"))).toEqual({
         channel: "rc",
+        version: "3.2.0-rc.3",
       });
       const left = (await readdir(r.dir)).filter(
         (name) => name.endsWith(".new") || name.endsWith(".tmp"),
@@ -388,6 +421,7 @@ describe("[channels-cli-2] dh channel use", () => {
       expect(await readFile(r.exe, "utf8")).toBe(buildOf("3.1.0"));
       expect(JSON.parse(await readFile(`${r.exe}.meta`, "utf8"))).toEqual({
         channel: "release",
+        version: "3.1.0",
       });
     }
   });
