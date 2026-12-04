@@ -115,3 +115,6 @@ In `dh channel use`, `from` equals `to` when the install was already current.
   - `channel_not_found` (exit 2): the channel has no published build.
   - `server_unreachable`: the manifest or the build couldn't be downloaded.
     Nothing is saved; run `dh channel use` again.
+  - `internal`: another `dh` replaced the executable during the switch, for
+    example an update in another terminal. Nothing is saved; run
+    `dh channel use` again.

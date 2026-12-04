@@ -77,25 +77,52 @@ export function followedChannel(meta: InstallMeta): string {
   return meta.channel ?? RELEASE_CHANNEL;
 }
 
+/** A file written beside its target, ready to rename into place. */
+export interface Staged {
+  /** Renames it into place. */
+  commit(): Promise<void>;
+  /** Deletes it; does nothing once committed. */
+  discard(): Promise<void>;
+}
+
 /**
- * Sets `changes` in the file, keeping every other key, via a temp file renamed
- * into place. An unusable file is replaced with a fresh object. The caller
- * must hold {@link withMetaLock}.
+ * Writes the file's next contents, `changes` over the current keys, to a temp
+ * file beside it. An unusable file is replaced with a fresh object. The caller
+ * must hold {@link withMetaLock} until it commits.
  */
+export async function stageMeta(
+  changes: Partial<InstallMeta>,
+  path = metaPath(),
+): Promise<Staged> {
+  const next = { ...(await readMeta(path)), ...changes };
+  // Per-process name, so concurrent writers never rename each other's file.
+  const tmp = `${path}.${process.pid}.tmp`;
+  const discard = () => rm(tmp).catch(() => {});
+  try {
+    await writeFile(tmp, `${JSON.stringify(next, null, 2)}\n`);
+  } catch (e) {
+    await discard();
+    throw e;
+  }
+  return {
+    discard,
+    async commit() {
+      try {
+        await rename(tmp, path);
+      } catch (e) {
+        await discard();
+        throw e;
+      }
+    },
+  };
+}
+
+/** Sets `changes` in the file, keeping every other key. The caller must hold {@link withMetaLock}. */
 export async function writeMeta(
   changes: Partial<InstallMeta>,
   path = metaPath(),
 ): Promise<void> {
-  const next = { ...(await readMeta(path)), ...changes };
-  // Per-process name, so concurrent writers never rename each other's file.
-  const tmp = `${path}.${process.pid}.tmp`;
-  try {
-    await writeFile(tmp, `${JSON.stringify(next, null, 2)}\n`);
-    await rename(tmp, path);
-  } catch (e) {
-    await rm(tmp).catch(() => {});
-    throw e;
-  }
+  await (await stageMeta(changes, path)).commit();
 }
 
 /** {@link writeMeta} under the lock; with `wait: false`, skipped if the lock is busy. */

@@ -30,7 +30,9 @@ const sha256 = (text: string) =>
  * `cli-channel-<name>` manifest fetch answered from `answers` (unlisted
  * channels 404). Any other manifest URL, such as `DH_UPDATE_URL`, answers
  * version 9.9.9. Each manifest's build for this platform is
- * {@link buildOf} its version. Returns the run and the executable's path.
+ * {@link buildOf} its version. With `replaceExe`, each manifest fetch first
+ * overwrites the executable with that text, as another dh's update would.
+ * Returns the run and the executable's path.
  */
 async function dh(
   args: string[],
@@ -39,11 +41,13 @@ async function dh(
     followed,
     answers = {},
     env = {},
+    replaceExe,
   }: {
     build?: string;
     followed?: string;
     answers?: Record<string, Answer>;
     env?: Record<string, string>;
+    replaceExe?: string;
   } = {},
 ) {
   const tmp = await tempDir("dh-channel-list-");
@@ -75,12 +79,14 @@ async function dh(
     }));
     const answers = ${JSON.stringify(answers)};
     const builds = ${JSON.stringify(builds)};
+    const replaceExe = ${JSON.stringify(replaceExe ?? null)};
     globalThis.fetch = async (url) => {
       const asset = /\\/builds\\/(.+)$/.exec(String(url))?.[1];
       if (asset !== undefined) {
         if (builds[asset] === undefined) throw new TypeError("fetch failed");
         return new Response(builds[asset].text);
       }
+      if (replaceExe !== null) await Bun.write(process.execPath, replaceExe);
       const name = /cli-channel-([^/]+)\\/manifest\\.json$/.exec(String(url))?.[1];
       const answer = name === undefined ? "9.9.9" : (answers[name] ?? 404);
       if (answer === "fail") throw new TypeError("fetch failed");
@@ -214,8 +220,10 @@ describe("[channels-cli-2] dh channel use", () => {
   });
 
   test("JSON reports from and to; equal when already current", async () => {
+    // A due auto-update from DH_UPDATE_URL (9.9.9) doesn't follow it either.
     const r = await dh(["channel", "use", "rc", "-o", "json"], {
       answers: { rc: "3.1.0" },
+      env: { DH_UPDATE_URL: "https://updates.example.invalid/manifest.json" },
     });
     expect(r.code, r.stderr).toBe(0);
     expect(JSON.parse(r.stdout)).toEqual({
@@ -260,16 +268,33 @@ describe("[channels-cli-2] dh channel use", () => {
       `has no ${PLATFORM} build of 3.2.0-rc.3`,
     ],
   ] as const)("%s changes nothing", async (_, answer, code, error) => {
+    // With a check due and a newer release published, no auto-update runs either.
     const r = await dh(["channel", "use", "rc", "-o", "json"], {
       followed: "release",
-      answers: { rc: answer },
-      env: { DH_AUTO_UPDATE: "off" },
+      answers: { release: "3.1.1", rc: answer },
     });
     expect(r.code).toBe(ERROR_CODES[code].exit);
     const report = JSON.parse(r.stderr);
     expect(report.code).toBe(code);
     expect(report.error).toContain(error);
     expect(await readFile(r.exe, "utf8")).toBe(buildOf("3.1.0"));
+    expect(JSON.parse(await readFile(`${r.exe}.meta`, "utf8"))).toEqual({
+      channel: "release",
+    });
+  });
+
+  test("another dh replacing the executable meanwhile changes nothing", async () => {
+    // Already current by this process's VERSION, but the file on disk is now another build.
+    const r = await dh(["channel", "use", "rc", "-o", "json"], {
+      followed: "release",
+      answers: { rc: "3.1.0" },
+      replaceExe: buildOf("3.2.0-rc.3"),
+    });
+    expect(r.code).toBe(ERROR_CODES.internal.exit);
+    expect(JSON.parse(r.stderr).error).toContain(
+      "Another dh replaced the executable",
+    );
+    expect(await readFile(r.exe, "utf8")).toBe(buildOf("3.2.0-rc.3"));
     expect(JSON.parse(await readFile(`${r.exe}.meta`, "utf8"))).toEqual({
       channel: "release",
     });
