@@ -1,40 +1,58 @@
 # Writing a TypeScript plugin
 
 A TypeScript plugin is a module in a Deephaven web plugin's npm package that
-adds object views (`dh object <view>`), commands, or both. This page covers
-writing, building, testing and installing one. Using plugins is in
+adds object views (`dh object <view>`), each optionally with a resolver,
+commands, or both. This page covers writing, building, testing and
+installing one. Using plugins is in
 [TypeScript plugins](PLUGINS_TS.md); the design is in
 [TypeScript plugins architecture](PLUGINS_TS_ARCHITECTURE.md).
 
 ## The shape of a plugin
 
+This is the `ui` plugin, built into `dh` until it moves into
+`@deephaven/js-plugin-ui`, plus a hypothetical `dh dbserver` command. Built-in
+plugins use the same API.
+
 ```ts
 // src/cli/index.ts
 import { definePlugin, type ObjectView } from "@deephaven/cli-plugin";
 
-// Shared by both views: deephaven.ui elements and dashboards render the same way.
+// Shared by both views: deephaven.ui elements and dashboards show the same way.
 const view = (description: string, type: string): ObjectView => ({
   description,
   types: [type],
   output: {
     kind: "object",
-    fields: { tree: { type: "object", description: "The rendered tree." } },
+    fields: { tree: { type: "object", description: "The element tree." } },
   },
   async run(ctx) {
-    const document = await render(ctx.object.widget); // your protocol code
-    return { tree: toTree(document, ctx) };
+    const document = await open(ctx.object.value); // your protocol code
+    // Each object the document holds gets an id from dh, and a label from
+    // the views dh knows for its type.
+    return {
+      tree: toTree(document, (locator, type) => ({
+        id: ctx.childId(locator),
+        views: ctx.viewNames(type),
+      })),
+    };
   },
-  human: (result) => treeLines(result.tree),
-  // Makes `dh object <view> <name> --ref <n>` reach objects inside these.
-  async resolveRef(ctx, ref) {
-    return await exportedObject(ctx.object.widget, ref);
+  human: (result, ctx) => [
+    ...treeLines(result.tree),
+    "",
+    `Open one: \`dh object detail ${ctx.childId("<locator>")}\``,
+  ],
+  // Turns a locator this view showed into the object it labels.
+  async resolve(ctx, locator) {
+    const document = await open(ctx.object.value);
+    const object = document.exportedObjects[Number(locator)];
+    return object ?? ctx.fail("not_found", `${ctx.object.id} has no object ${locator}`);
   },
 });
 
 export default definePlugin({
   dh: ">=3.2.0",
 
-  objects: {
+  views: {
     ui: view("Show a deephaven.ui element as a tree.", "deephaven.ui.Element"),
     "ui-dashboard": view("Show a deephaven.ui dashboard as a tree.", "deephaven.ui.Dashboard"),
   },
@@ -58,7 +76,8 @@ export default definePlugin({
         },
       },
       async run(ctx) {
-        const client = await ctx.enterprise();
+        // requires: "enterprise", so ctx is an EnterpriseContext.
+        const client = await ctx.client();
         const wanted = ctx.options.class?.toLowerCase();
         return (await client.getDbServers())
           .filter((s) => !wanted || s.serverClass.toLowerCase() === wanted)
@@ -78,25 +97,33 @@ export default definePlugin({
 });
 ```
 
-- **`objects`** adds `dh object` subcommands. `types` are the object types a
-  view handles, as the server names them (`dh object -o json` shows them).
-  Usually one view handles one type; a view may list several. Views handle
-  widget types only: tables, trees and figures have their own subcommands.
-  `dh` supplies the object's name argument, `--ref` and `--console`; declare
-  only your own options. `dh object detail` runs your view with default
-  options, or only points to it if one is `required`.
+- **`views`** adds `dh object` subcommands. `types` are the object types a
+  view shows, as the server names them (`dh object -o json` shows them); a
+  view may list several. Other plugins can add views of the same types, but
+  view names are unique across plugins and can't be built-in commands such
+  as `detail`. `dh` supplies the `<object-id>` argument and `--console`;
+  declare only your own options. `dh object detail` runs your view with
+  default options only when it's the type's only view and has no `required`
+  option; otherwise it points to it.
+- **`resolve`**, optional, makes the view's locators work in
+  [object ids](OBJECTS.md#object-ids): `dh` calls it with the object and a
+  locator the view showed, and it returns the object the locator labels, as
+  the JS API gives it (here a `dh.WidgetExportedObject`, which carries its
+  type). Locators are yours to define, but can't be empty or contain `/`.
+  Never build an id yourself: `ctx.childId(locator)` returns it. An unknown
+  locator is `ctx.fail("not_found", …)`.
 - **`commands`** adds top-level nouns. A command with `commands` is a group;
   one with `run` is a leaf, and a noun can be a leaf itself, as `dbserver` is.
-  `requires` is `enterprise`, `community` or `any` (the default). A leaf with
-  `console: true` gets `ctx.console()` and the `--console` option.
+  `requires` is `enterprise`, `community` or `any` (the default), and narrows
+  `ctx` to match. A leaf with `console: true` gets `ctx.console()` and the
+  `--console` option.
 - **Arguments** are a list: `args: [{ name: "query", description: "…",
   optional?: true, variadic?: true }]`, in order. They arrive in `ctx.args`.
 - **Options** are `string`, `number` or `boolean`, with `multiple`,
   `choices`, `required` and `default`. Keys are camelCase in code and
   `--kebab-case` on the command line; a boolean that defaults to `true` is
   turned off with `--no-<name>`. Flags `dh` owns can't be used: `-h`/`--help`,
-  `-o`/`--output`, `--profile`, `--no-prompt`, `--no-input`, `--console` and
-  `--ref`.
+  `-o`/`--output`, `--profile`, `--no-prompt`, `--no-input` and `--console`.
 - **Output** declares what `-o json` returns, which `--help` and `dh agents`
   document: `rows`, `object`, `text` or `none`. A leaf's optional `human`
   replaces the default rendering for people; it never changes `-o json`.
@@ -107,25 +134,59 @@ export default definePlugin({
 
 ### `ctx`
 
-Every leaf gets the parsed `args` and `options`, the active `profile`,
-`json` (true with `-o json`), `progress(message)` (stderr, silent with
-`-o json`), `signal` (aborted on Ctrl-C) and `fail`. To reach the server, it
-starts at the level it needs:
+Every call gets what the command was invoked with: the parsed `args` and
+`options`, the active `profile`, `json` (true with `-o json`),
+`progress(message)` (stderr, silent with `-o json`), `signal` (aborted on
+Ctrl-C) and `fail`.
 
-| `ctx` | What it is | Available |
-| --- | --- | --- |
-| `enterprise()` | The signed-in Enterprise client (`EnterpriseClient`): the cluster | On an Enterprise profile |
-| `community()` | The signed-in Community client (`dh.CoreClient`): the server | On a Community profile |
-| `connection(target?)` | A worker (`dh.IdeConnection`). On Enterprise, `target` is a persistent query's name, serial or `QueryInfo`; omitted, the console's worker. On Community, the server; no target | Always |
-| `console()` | The console `--console` chooses (`dh.IdeSession`), for running code | Object views; commands with `console: true` |
-| `object` | `{ name, type, ref, widget }`: the object being viewed as a `dh.Widget`; `ref` is the `--ref` it was reached by, or `null` | Object views |
-| `objectCommand(type)` | The `dh object` subcommand that displays `type`, or `null`. Label nested objects with it, falling back to the type | Object views |
-| `dh` | JS API value classes: filters (`FilterValue`, `FilterCondition`), formats (`i18n.DateTimeFormat`, `i18n.NumberFormat`) and the event names on `Table` and `Widget` | Always |
+Object views and resolvers reach only the object they're given (below).
+Commands reach the server, and their `ctx` is one of two kinds, told apart by
+`ctx.kind`:
 
-The target for `connection` comes from your own arguments, such as a
-`<query>` argument, or from data you read, such as a `QueryInfo` from
-`client.getKnownConfigs()`. From there it's the ordinary JS API, typed by
-`@deephaven/jsapi-types` and `@deephaven-enterprise/jsapi-types`.
+```ts
+interface CoreContext {
+  kind: "core";
+  dh: CoreApi; // the Core JS API module of this server or worker
+  client(): Promise<AuthenticatedCoreClient>;
+  connection(): Promise<dh.IdeConnection>;
+}
+
+interface EnterpriseContext {
+  kind: "enterprise";
+  dh: EnterpriseApi; // the Enterprise JS API module of the cluster
+  client(): Promise<AuthenticatedEnterpriseClient>;
+  // A Core+ worker: a persistent query's name, serial or QueryInfo;
+  // omitted, the console's worker.
+  core(target?: string | number | QueryInfo): Promise<CoreContext>;
+}
+```
+
+- **Community** profiles get a `CoreContext` for the server.
+- **Enterprise** profiles get an `EnterpriseContext` for the cluster, and
+  `core()` for each worker, signed in with your profile. Each worker's
+  `CoreContext` has that worker's own `dh`, since workers can run different
+  versions.
+- **`dh`** is for values, such as `FilterValue`, formats and event names.
+  Connecting goes through `client()`, `connection()` and `core()`.
+- The target for `core` comes from your own arguments, such as a `<query>`
+  argument, or from data you read, such as a `QueryInfo` from
+  `client.getKnownConfigs()`.
+
+A command with `console: true` also gets `console()`: the console
+`--console` chooses (`dh.IdeSession`), for running code.
+
+Object views and resolvers get, instead of a server:
+
+| `ctx` | What it is |
+| --- | --- |
+| `object` | `{ name, type, id, value }`: the object being shown or resolved. `value` is the object as the JS API gives it, such as a `dh.Widget` or `dh.Table`. `id` is its [object id](OBJECTS.md#object-ids); `name` is its console name, or `null` for an object reached through a locator |
+| `view` | The name of the view being run, such as `ui-dashboard` |
+| `childId(locator)` | The object id for a locator this view shows, such as `my_dash/ui-dashboard:1`. Only while the view runs |
+| `viewNames(type)` | The views `dh` knows for a type, such as `["table"]`, or `[]`. Label the objects you show with it, falling back to the type |
+
+All of it is typed by `@deephaven/cli-plugin`, which re-exports the types
+from `@deephaven/jsapi-types`, `@deephaven-enterprise/jsapi-types` and
+`@deephaven-enterprise/client-utils`. From there it's the ordinary JS API.
 
 ## What runs where
 
@@ -134,11 +195,11 @@ Your module runs in a sandbox inside `dh`, not in Node or a browser:
 - **No Node or browser APIs:** no `fs`, `process`, `fetch`, `window` or
   `document`, and no `import` at run time. Bundle every dependency, and use
   only ones that don't need those.
-- **The JS API works as typed.** Each object you hold is a stand-in that `dh`
-  checks against the published types. A member missing from them, or marked
-  `@sensitive` (tokens, passwords, keys), fails with
-  `<Type>.<member> is not available to plugins`. If you need one that's
-  missing, it belongs in the types; ask for it there.
+- **Only allowlisted JS API works.** Each object you hold is a stand-in, and
+  `dh` allows only the classes and members on its allowlist. Anything else
+  fails with `<Class>.<member> is not available to plugins`. If you need one
+  that's missing, ask for it to be added to `dh`'s allowlist. Members that
+  handle credentials are never added.
 - **Values are copies.** Reading many cells one at a time is slower than in a
   browser; read a viewport once and work from the rows.
 - **Limits:** 256 MiB of memory, 100,000 JS API objects held at once, and no
