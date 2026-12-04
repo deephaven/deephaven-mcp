@@ -1,8 +1,11 @@
 import { styleText } from "node:util";
+import {
+  type ChannelVersion,
+  channelVersion,
+} from "../../actions/channel/versions.ts";
 import { DEV_CHANNEL, RELEASE_CHANNEL } from "../../channel.ts";
 import { defineCommand } from "../../cli/command.ts";
 import { followedChannel, readMeta } from "../../install-meta.ts";
-import { channelManifestUrl, fetchManifest, HttpError } from "../../updater.ts";
 import { BIN, CHANNEL, VERSION } from "../../version.ts";
 import { use } from "./use.ts";
 
@@ -12,26 +15,16 @@ import { use } from "./use.ts";
  * whoever shares it.
  */
 const LISTED = [RELEASE_CHANNEL, "rc"];
-const UNKNOWN = "?";
 
-/**
- * A channel's current version, and what to show for it: the version, `not
- * published` on a 404, or `?` on any other failure (with `version` null).
- */
-async function currentVersion(
-  channel: string,
-  signal: AbortSignal,
-): Promise<{ version: string | null; shown: string }> {
-  try {
-    const { version } = await fetchManifest(
-      channelManifestUrl(channel),
-      signal,
-    );
-    return { version, shown: version };
-  } catch (e) {
-    signal.throwIfAborted();
-    const notFound = e instanceof HttpError && e.status === 404;
-    return { version: null, shown: notFound ? "not published" : UNKNOWN };
+/** What `dh channel` shows for a channel's version. */
+function shown(v: ChannelVersion): string {
+  switch (v.status) {
+    case "published":
+      return v.version;
+    case "not-published":
+      return "not published";
+    case "unknown":
+      return "?";
   }
 }
 
@@ -57,15 +50,15 @@ export const channel = defineCommand({
       names.map(async (name) => ({
         channel: name,
         following: name === followed,
-        ...(await currentVersion(name, ctx.signal)),
+        ...(await channelVersion(name, ctx.signal)),
       })),
     );
     const width = Math.max(...names.map((name) => name.length));
     const human = rows.map(
       (row) =>
-        `${row.following ? styleText("green", "●") : " "} ${row.channel.padEnd(width)}   ${row.shown}`,
+        `${row.following ? styleText("green", "●") : " "} ${row.channel.padEnd(width)}   ${shown(row)}`,
     );
-    const unknown = rows.filter((row) => row.shown === UNKNOWN);
+    const unknown = rows.filter((row) => row.status === "unknown");
     if (unknown.length) {
       human.push(
         `! Couldn't check ${unknown.map((row) => row.channel).join(", ")}.`,
