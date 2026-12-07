@@ -1,0 +1,601 @@
+# TypeScript plugins design
+
+TypeScript plugins add commands to `dh`. There are two types:
+
+- **Object plugins** add `dh object` views that show console objects of
+  given types, such as `dh object table` and `dh object ui-dashboard`.
+- **Command plugins** add top-level commands, such as `dh dbserver`.
+
+A plugin is built into `dh` or bundled in a Deephaven web plugin's npm
+package and fetched from the server. Either way:
+
+- It runs in a sandbox inside `dh`.
+- It reaches the server only through the JS API objects `dh` hands it.
+- It can use only the JS API classes and members on `dh`'s allowlist.
+
+Commands and output are documented in [Objects](OBJECTS.md),
+[Deephaven UI Objects](OBJECTS_UI.md), [Table Objects](OBJECTS_TABLE.md) and
+[TypeScript Plugins](PLUGINS_TS.md).
+
+## Overview
+
+```mermaid
+flowchart LR
+  subgraph worker["Core worker"]
+    subgraph pkg["Web plugin npm package, at /js-plugins/"]
+      direction TB
+      spec["CLI spec (JSON)"]
+      mod["CLI module (JS)"]
+      web["Web module (JS)"]
+    end
+  end
+  webui["Web UI"]
+  subgraph session["Core worker console"]
+    objs["Objects: tables, widgets"]
+  end
+  subgraph dh["dh CLI"]
+    subgraph builtin["Built-in plugins, embedded"]
+      direction TB
+      bspec["CLI spec (JSON)"]
+      bmod["CLI module (JS)"]
+    end
+    reg["Registry<br/>(spec only)"]
+    rt["QuickJS runtime<br/>per plugin"]
+    allow["Allowlist"]
+  end
+  spec --> reg
+  mod --> rt
+  bspec --> reg
+  bmod --> rt
+  web --> webui
+  rt -- "proxies" --> allow
+  allow -- "JS API calls" --> objs
+```
+
+| Term | Meaning |
+| --- | --- |
+| **Plugin** | One npm package's CLI side: a **spec** (what it adds, as JSON) and a **module** (its code) |
+| **View** | A `dh object <view>` subcommand that renders objects of given types as text, or JSON with `-o json`. Its output can label objects inside the one rendered (such as a dashboard's tables) with locators its resolver understands |
+| **Resolver** | Optional, one per view: turns a locator from that view's output into the object it labels |
+| **Source** | Where plugins come from: `built-in`, `console` (the targeted console's worker) or `local` (`DH_PLUGIN_PACKAGES`) |
+| **Proxy** | What `dh` gives the plugin in place of a JS API object, such as `ctx.object.value` or a value a proxy's method returns. The real object stays in `dh`; using a member of the proxy makes `dh` use it on the real object, if the allowlist permits it |
+| **Allowlist** | The JS API classes and members plugin code may use, shipped with `dh` |
+
+## Decisions
+
+- CLI plugins can be built into the CLI or distributed from a Core worker
+  using the existing web plugin architecture.
+- A spec, separate from the module, says what a plugin adds, so help,
+  `dh agents` and argument parsing don't run plugin code.
+- Each plugin runs in its own QuickJS (WebAssembly) runtime per command, with
+  no access to files, the network or processes.
+- Plugins can use only the JS API classes and members on an allowlist that
+  ships with `dh`; anything else, including new JS API, is blocked until
+  added. Servers can't change it.
+- Built-in plugins load through the same loader, sandbox and allowlist.
+- `dh` builds object ids, not plugins. A resolver gets only its own part of
+  an id, such as `1` in `my_dash/ui-dashboard:1`, so one plugin's objects can
+  hold another plugin's without either knowing.
+- Views are read-only snapshots: each command opens the object again and
+  shows its initial state. Nothing is clicked, typed or kept between commands.
+
+## Defining a plugin
+
+A plugin is a JS module whose default export is `definePlugin(...)` from
+`@deephaven/cli-plugin`, a new npm package for plugin authors, published
+from `packages/cli-plugin/` in this repo. It provides `definePlugin`, the
+plugin types and the build command. `definePlugin` returns the definition
+unchanged, marked as a plugin. It does no other work; it's there so editors
+and `tsc` can check the definition.
+
+For example, the built-in `ui` plugin defines its `ui-dashboard` view like
+this (its `ui` view, for `deephaven.ui.Element`, is similar):
+
+```ts
+import { definePlugin, type ObjectContext } from "@deephaven/cli-plugin";
+// The plugin's own code: open() speaks the deephaven.ui widget protocol
+// through the Widget proxy; toTree() and treeLines() format the document.
+import { open, toTree, treeLines } from "./document";
+
+// Opens the dashboard and returns its element tree, with an id and the views
+// for each object inside it.
+async function dashboardTree(ctx: ObjectContext) {
+  const doc = await open(ctx.object.value);
+  return toTree(doc, (locator, type) => ({
+    id: ctx.childId(locator),
+    views: ctx.viewNames(type),
+  }));
+}
+
+export default definePlugin({
+  // dh versions the plugin supports, as an npm semver range. Prereleases
+  // count as their release: 3.2.0-rc.1 and 3.2.0-alpha.1 both satisfy this.
+  cliVersion: ">=3.2.0",
+  views: {
+    "ui-dashboard": {
+      description: "Show a deephaven.ui dashboard as a tree.",
+      types: ["deephaven.ui.Dashboard"],
+      fields: { tree: { type: "object", description: "The element tree." } },
+
+      // Called for `-o json`: returns an object with the declared fields.
+      async json(ctx) {
+        return { tree: await dashboardTree(ctx) };
+      },
+
+      // Called without `-o json`: returns the lines to print.
+      async lines(ctx) {
+        return [
+          ...treeLines(await dashboardTree(ctx)),
+          "",
+          `Open one: \`dh object detail ${ctx.childId("<locator>")}\``,
+        ];
+      },
+
+      // Called for an id like my_dash/ui-dashboard:1: returns object 1.
+      async resolve(ctx, locator) {
+        const doc = await open(ctx.object.value);
+        return (
+          doc.exportedObjects[Number(locator)] ??
+          ctx.fail("not_found", `${ctx.object.id} has no object ${locator}`)
+        );
+      },
+    },
+  },
+});
+```
+
+The build copies `definePlugin` and anything else the plugin imports into one
+file, so the module `dh` loads has no imports.
+
+### Plugins and views
+
+```ts
+interface Plugin {
+  cliVersion: string;                     // npm semver range of supported dh versions
+  views: Record<string, View>;            // keyed by view name
+}
+
+interface View {
+  description: string;
+  types: string[];                        // object types, as the server names them
+  fields: Record<string, Field>;          // the top-level keys json returns
+
+  help?: string;                          // longer --help text
+  options?: Record<string, Option>;
+
+  json(ctx: ObjectContext): Promise<object>;       // what -o json prints
+  lines?(ctx: ObjectContext): Promise<string[]>;   // printed without -o json
+  // Makes the view a resolver: returns the object a locator labels.
+  resolve?(ctx: ObjectContext, locator: string): Promise<unknown>;
+}
+
+type Field = {
+  type: "string" | "number" | "boolean" | "object" | "array";
+  description: string;
+  nullable?: boolean;
+};
+
+type Option = BooleanOption | StringOption | NumberOption;
+
+type StringOption = ValueOption<"string", string>;
+type NumberOption = ValueOption<"number", number>;
+
+interface BooleanOption {
+  type: "boolean";
+  description: string;
+  default?: boolean;                      // if true, --no-<name> turns it off
+}
+
+type ValueOption<T, V> = {
+  type: T;
+  description: string;
+  choices?: V[];
+  required?: boolean;
+} & (
+  | { multiple?: false; default?: V }
+  | { multiple: true; default?: V[] }     // repeatable; the value is an array
+);
+```
+
+- **`json` and `lines`:** `dh` calls one of them per command: `json` with
+  `-o json`, `lines` without. A view with no `lines` shows `json`'s result as
+  `key: value` lines, one per field, with nested values as JSON. Each does
+  only the work its output needs; to share work, call a helper from both, as
+  `dashboardTree` does above.
+- **`fields`:** describe the top level of `json`'s result. Describe deeper
+  shapes in the field's `description` and the view's user doc, as
+  the [`ui` JSON docs](OBJECTS_UI.md#json) do for `tree`.
+- **`types`:** the object types this view shows. `dh` lists the view for
+  objects of these types and runs it only for them; any other type fails as
+  `usage`. Other plugins can show the same types under their own view names.
+- **`resolve`:** optional. Defining it makes the view a resolver: it turns
+  a locator this view showed back into the object it labels, so ids such as
+  `my_dash/ui-dashboard:1` work.
+
+### `ctx`
+
+`dh` passes a `ctx` as the first argument to `json`, `lines` and `resolve`:
+
+```ts
+interface ObjectContext {
+  args: Record<string, string | string[] | undefined>;
+  options: Record<string, string | number | boolean | string[] | number[] | undefined>;
+  profile: { name: string; server: string; kind: "enterprise" | "community"; user: string };
+  signal: { readonly aborted: boolean };  // Ctrl-C
+  progress(message: string): void;        // stderr; silent with -o json
+  fail(code: "usage" | "not_found" | "conflict" | "permission_denied" | "plugin_failed",
+       message: string, hint?: string): never;
+
+  object: { name: string | null; type: string; id: string; value: unknown };
+  view: string;                           // the view being run
+  childId(locator: string): string;       // views only: <object.id>/<view>:<locator>
+  viewNames(type: string): string[];      // views for a type: built-ins first, then by name
+}
+```
+
+- **`object.value`** is the object as a proxy, such as a `dh.Table` or
+  `dh.Widget`. It's the only part of the server a view or resolver can reach.
+- **`object.name`** is the object's console name, or `null` for an object
+  reached through a locator. **`object.id`** is the
+  [object id](OBJECTS.md#object-ids) it was reached by.
+- **`childId(locator)`** gives the id of an object the view shows. Views use
+  it rather than building ids themselves.
+- **`viewNames(type)`** lists the views for a type, so a view can label
+  objects the way `dh object` lists them.
+
+### View rules
+
+- **Names:** lowercase letters, digits and `-`, starting with a letter
+  (`^[a-z][a-z0-9-]*$`), and not `detail`.
+- **Options:** a key like `maxRows` becomes `--max-rows`. A boolean that
+  defaults to `true` is turned off with `--no-<name>`. The object id and the
+  console come from the CLI, not from plugin options. These flags are
+  reserved: `-h`/`--help`, `-o`/`--output`, `--profile`, `--no-prompt`,
+  `--no-input`, `--console`.
+- **Locators:** the plugin chooses their format, but a locator can't be empty
+  or contain `/`.
+- **Resolvers** return the object as the JS API gives it. A widget's
+  `exportedObjects` are `dh.WidgetExportedObject`s: references to objects
+  the widget holds, not the objects themselves. A resolver can return one
+  as is; `dh` fetches the object it refers to, such as a `dh.Table`, and
+  takes the object's type from the reference's `type`.
+- **Errors:** `ctx.fail(code, message, hint?)` fails the command with that
+  error code. Anything else the plugin throws fails it as `plugin_failed`,
+  with the error's message.
+
+## Resolving an object id
+
+What happens for `dh object table my_dash/ui-dashboard:1`, a table inside a
+dashboard:
+
+```mermaid
+sequenceDiagram
+  participant U as User
+  participant D as dh
+  participant UI as ui plugin
+  participant T as table plugin
+  participant W as Core worker
+  U->>D: dh object table my_dash/ui-dashboard:1
+  Note over D,W: my_dash: the console object
+  D->>W: fetch my_dash
+  W-->>D: Widget (deephaven.ui.Dashboard)
+  Note over D,W: /ui-dashboard:1: the ui-dashboard view handles deephaven.ui.Dashboard<br/>and has a resolver, so dh uses it to resolve locator 1
+  D->>UI: resolve(ctx.object.id = my_dash, "1")
+  UI->>W: open the dashboard (through proxies)
+  W-->>UI: document, with its exported objects
+  UI-->>D: exported object 1
+  D->>W: fetch exported object
+  W-->>D: Table
+  Note over D,W: table: the id ends at this Table, so nothing is left to resolve.<br/>The table view handles Table, so dh uses it to show the object
+  D->>T: lines(ctx.object.id = my_dash/ui-dashboard:1)
+  T-->>D: lines
+  D-->>U: the table as text
+```
+
+- `dh` reads the id left to right. The name gives the first object. Each
+  `/<view>:<locator>` part passes the current object and the locator to that
+  view's resolver, which returns the next object; the view must handle the
+  current object's type and have a resolver. The command's view, here
+  `table`, shows the last object. The errors are documented in
+  [Objects](OBJECTS.md#errors).
+- Each plugin's runtime stays open until the command ends, so the objects it
+  resolved, and the dashboard holding them, stay usable.
+
+## Packaging in a web plugin
+
+CLI plugins extend Deephaven's existing web plugins rather than adding a new
+way to ship code. A web plugin is an npm package, and the server already
+serves the whole package, `package.json` included, at
+`<base>/<package name>/`. A CLI plugin adds two files to that package and a
+`deephaven.cli` section to its `package.json`:
+
+```text
+@deephaven/js-plugin-ui/
+  dist/index.js          # the web module (main)
+  dist/cli/plugin.json   # the CLI spec, written by the build
+  dist/cli/index.js      # the CLI module: one self-contained ES module
+  package.json           # "deephaven": { "cli": { "spec": "dist/cli/plugin.json" } }
+```
+
+- **`package.json`** points to the spec with `deephaven.cli.spec`, a path
+  inside the package. `dh` reads nothing else from it.
+- **The web plugin manifest doesn't change.** `dh` finds the CLI side in each
+  package's own `package.json`.
+- **Building:** the new `@deephaven/cli-plugin` npm package includes a
+  `deephaven-cli-plugin` command that turns the plugin's source into the two
+  CLI files:
+
+  ```sh
+  deephaven-cli-plugin build src/cli/index.ts --out dist/cli
+  ```
+
+  - **Input:** the plugin's entry file, TypeScript or JavaScript. Types are
+    removed, not checked; run `tsc` to check them.
+  - **Checks:** the definition must be valid. For a problem it prints
+    `<path>: <problem>`, where `<path>` points into the definition (such as
+    `views.ui-dashboard.types`), and exits 1.
+  - **Output:** `dist/cli/index.js`, the plugin and everything it imports in
+    one file, and `dist/cli/plugin.json`, the spec taken from the
+    definition.
+- **Built-in plugins** are the same two files, built by `bun run build` and
+  embedded in `dh`.
+
+The spec, `plugin.json`:
+
+| Field | Value |
+| --- | --- |
+| `schema` | Spec format version: `1` |
+| `api` | Plugin API version: `1` |
+| `cliVersion` | The `dh` versions the plugin supports: an npm semver range (such as `>=3.2.0 <4.0.0` or `^3.2.0`), checked with `Bun.semver.satisfies` against `dh`'s version without any prerelease suffix, so `3.1.1-rc.2` counts as `3.1.1` |
+| `name`, `version` | The package's; must match the web plugin manifest |
+| `module` | The module's path, relative to `plugin.json` and inside the package |
+| `digest` | `sha256:<hex>` of the module, checked before it runs |
+| `views` | One entry per view: `{ name, description, help?, types, resolver: boolean, options, fields }`, with `options` as `[{ key, flags, type, description, multiple?, choices?, required?, default? }]` |
+
+- `dh` ignores fields it doesn't know.
+- If `dh` doesn't support the `schema` or `api` version, or isn't in the
+  `cliVersion` range, the package is listed as `unsupported` and not used.
+
+## Loading
+
+When `dh object` runs (except with `--help`), `dh` does this before reading
+its arguments:
+
+1. Finds the target console, and registers the built-in plugins.
+2. Fetches `<worker>/js-plugins/manifest.json`. A `404` means the worker has
+   no plugins. On Enterprise, `<worker>` is the console's
+   `designated.jsApiUrl` without `jsapi/dh-core.js`; on Community, it's the
+   server.
+3. For each package it hasn't cached at that version, fetches its
+   `package.json`. Without `deephaven.cli`, it isn't a CLI plugin. Otherwise
+   `dh` fetches the spec and the module, and checks the module's digest.
+4. Registers the worker's views.
+
+- **Requests** send no credentials and time out after `DH_TIMEOUT`. They
+  follow `dh`'s usual trust rules: `https:` (or `http:` for localhost), the
+  profile's CA, and `assertTrusted` on every redirect.
+- **`--help`** uses the cache, and only fetches if that console has no cache
+  yet.
+- **Name conflicts:** when two packages define the same view name, a built-in
+  plugin keeps it; between two other packages, neither does. Each non-built-in
+  package involved is turned off completely and listed as `conflict`.
+- **Local packages:** `DH_PLUGIN_PACKAGES` lists package folders, separated by
+  `:` (`;` on Windows). `dh` reads them in place on every run, without
+  caching. Each one replaces any package with the same name, and its source is
+  `local`.
+
+## Sandbox
+
+Plugin code runs in a QuickJS runtime inside `dh`:
+
+- **No system access:** no `process`, `require`, `fetch`, `Bun`, network,
+  files or loading other modules; any `import` fails. A plugin can only use
+  what its `ctx` gives it.
+- **Limits:** 256 MiB of memory, a 1 MiB stack, 100,000 proxies in use at
+  once, and `DH_TIMEOUT` for any stretch of plugin code that doesn't wait.
+  Time spent waiting on the server doesn't count.
+- **Cleanup,** when the command ends, for each runtime, newest first: remove
+  its event listeners, release its proxies, shut down the runtime, then close
+  any connections `ctx` opened. Events arriving after that are dropped.
+
+### The allowlist
+
+The allowlist is part of `dh`, not of any plugin: plugins and servers can't
+add to it or change it. `src/plugins/allowlist.json` lists each JS API class
+plugins may use, and which of its members. For example:
+
+```json
+{
+  "classes": {
+    "core:Table": ["columns", "size", "setViewport", "addEventListener", "close"],
+    "core:Widget": ["type", "sendMessage", "addEventListener", "exportedObjects", "close"]
+  }
+}
+```
+
+- Each key is `<api>:<class>`: `core` or `enterprise` for which JS API, then
+  the class's path in it, such as `core:i18n.DateTimeFormat`. Static members
+  are written `static <name>`.
+- Entries are added only when a plugin needs them, and reviewed with that
+  plugin.
+- Members that sign in, create or read credentials, or share objects with
+  other sessions are never added, on any class. Examples include `login`,
+  `relogin`, `createAuthToken`, `challengeResponse`, `getChallengeNonce`,
+  `getRefreshToken`, `shareObject` and `getSharedObject`.
+
+### Values passed to and from plugins
+
+| `dh` passes | The plugin gets |
+| --- | --- |
+| A primitive: `string`, `number`, `boolean`, `null`, `undefined`, `bigint` | The same value |
+| An array or plain object | A copy |
+| A typed array | A copy, as an array of numbers |
+| An instance of an allowlisted class (matched by `instanceof`, most specific class first) | A proxy |
+| A promise | A promise in the plugin. When it resolves, its value is converted by these same rules; for example, a promise of a `dh.Table` resolves to a proxy |
+| Anything else | An error |
+
+- **Values the plugin passes back:** plain data as is, a proxy as the real
+  object it stands for, and a function as a callback into the plugin.
+- **JS API errors** reach the plugin as an `Error` with the same message.
+- `constructor`, `__proto__` and `prototype` are never available on a proxy.
+
+## Acceptance criteria
+
+Each criterion is a behavior to test, with:
+
+- **An ID** that never changes and is never reused.
+- **How it's proven:** `unit` (`bun test`, no server), `int` (`bun test`
+  against a local Community server) or `manual` (a run transcript in the PR
+  description).
+
+A test proves a criterion by starting its name with the ID, such as
+`it("obj-3: detail with several views lists them", …)`.
+`bun run acceptance plugins-ts` lists each ID with the tests that prove it,
+and fails if an ID that isn't `manual` has none.
+
+### Sandbox
+
+- **sandbox-1** `unit` In plugin code, `process`, `require`, `fetch`, `Bun`,
+  `XMLHttpRequest` and `WebSocket` are undefined, including on the global
+  object from `Function("return this")()`. Static and dynamic `import` fail.
+- **sandbox-2** `int` With a test allowlist and a ticking table, a plugin
+  reads the table's `columns` and a viewport's rows, gets three `updated`
+  events, and stops them with the function `addEventListener` returned.
+- **sandbox-3** `unit` Using a class or member that isn't on the allowlist,
+  or `constructor`, `__proto__` or `prototype`, throws a `TypeError`:
+  `<Class>.<member> is not available to plugins`.
+- **sandbox-4** `unit` Values pass as
+  [Values passed to and from plugins](#values-passed-to-and-from-plugins)
+  says. A JS API value plugins can't receive throws
+  `<Class>.<member> returned a value plugins can't use`, and a plugin value
+  the JS API can't take throws
+  `<Class>.<member> was given a value it can't use`.
+- **sandbox-5** `unit` Each of these fails the command as `plugin_failed`,
+  and `dh` still disconnects and exits normally:
+  - an infinite loop, after `DH_TIMEOUT`, with
+    `<package>: plugin code ran for more than <n> s without yielding`
+  - running out of memory
+  - infinite recursion
+  - 100,001 proxies in use, with
+    `<package>: more than 100000 JS API objects in use`
+- **sandbox-6** `unit` A JS API error reaches the plugin as an `Error` with
+  the API's message. If the plugin doesn't catch it, the command fails as
+  `plugin_failed` with that message, and `DH_DEBUG=1` adds the plugin's stack
+  trace.
+- **sandbox-7** `unit` Ctrl-C while plugin code runs ends the command as
+  `cancelled`, and the plugin sees `ctx.signal.aborted` as true. After a
+  command, no event listener the plugin added fires again.
+- **sandbox-8** `unit` A test fails if any never-added member from
+  [The allowlist](#the-allowlist) is on it. Another fails, with
+  `allowlist: <key>.<member> isn't in the JS API types`, if a listed member
+  isn't in `@deephaven/jsapi-types` or `@deephaven-enterprise/jsapi-types`.
+- **sandbox-9** `manual` Reading a 1,000-row, 10-column viewport one cell at
+  a time takes under 3× as long as the same reads outside the sandbox. The
+  sandbox adds under 1 MB to the compiled `dh`, which runs a built-in plugin
+  with no files beside it.
+
+### Plugin API
+
+- **api-1** `unit` `dh` calls a view's `json` with `-o json` and its `lines`
+  without, never both in one command. With no `lines`, it prints `json`'s
+  result as `key: value` lines. These fail as `plugin_failed`:
+  - a `json` result that isn't a plain object with each declared field, of
+    its type or `null` if `nullable`:
+    `<package>: result doesn't match fields`
+  - a `lines` result that isn't an array of strings:
+    `<package>: lines() didn't return an array of strings`
+- **api-2** `unit` `ctx.fail` with each error code exits with that code's
+  exit status and prints the hint. Every code in
+  [TypeScript Plugins](PLUGINS_TS.md#errors) appears in `dh agents`.
+- **api-3** `unit` These fail as `plugin_invalid`:
+  - a module whose digest doesn't match:
+    `<package>: module doesn't match its digest`
+  - a default export not made with `definePlugin`:
+    `<package>: module's default export isn't a plugin`
+  - a module missing a view or resolver its spec lists:
+    `<package>: module has no <view>` or
+    `<package>: module has no resolver for <view>`
+
+### Objects
+
+- **obj-1** `int` `dh object`, with and without `-o json`, matches
+  [Listing](OBJECTS.md#listing). `dh console object` is the same command.
+- **obj-2** `int` `dh object table <name>`, with and without `--reverse`,
+  matches [Table Objects](OBJECTS_TABLE.md), running the built-in plugin in
+  the sandbox.
+- **obj-3** `unit` `dh object detail` gives each hint case in
+  [Any object](OBJECTS.md#any-object-dh-object-detail), and its `-o json`
+  shape. When the view fails, `detail` fails with the same error and prints
+  nothing on stdout.
+- **obj-4** `unit` With a test plugin that has a resolver, an id with two
+  `/<view>:<locator>` parts reaches an object two levels down. The view run on
+  it gets that id as `ctx.object.id`, and `null` as `ctx.object.name`.
+- **obj-5** `unit` Each example in [Objects errors](OBJECTS.md#errors) gives
+  that output. A missing name fails as `not_found`, `No object <name>`, with
+  the hint ``Run `dh object` to see what's there.`` An unknown view fails as
+  `usage`, `No dh object view <view>`, with the hint
+  ``Run `dh object` to see what each object uses.``
+- **obj-6** `unit` `ctx.childId(locator)` returns `<id>/<view>:<locator>`. An
+  empty locator, or one containing `/`, fails as `plugin_failed` with
+  `<package>: locator "<locator>" can't be empty or contain /`. Calling it
+  from a resolver fails with `<package>: childId is only for views`.
+  `ctx.viewNames` lists built-in views first, then the rest by name, or `[]`.
+
+### `ui`
+
+- **ui-1** `int` On a server with `deephaven.ui`, `dh object ui-dashboard` on
+  a dashboard holding a `ui.table`, a plotly express figure, a stack, a picker
+  and a button prints [The tree](OBJECTS_UI.md#the-tree), with the hint line.
+- **ui-2** `int` `dh object ui` on an element prints it at the root. Its
+  `-o json` matches [JSON](OBJECTS_UI.md#json), with each object's full `id`.
+- **ui-3** `int` Each `[table:<n>]` opens with
+  `dh object table <name>/ui-dashboard:<n>`, and a table inside an element
+  with `<name>/ui-dashboard:<n>/ui:<m>`. Locators match `deephaven.ui`'s
+  `__dhObid`.
+- **ui-4** `int` A component that raises an error while rendering, and an
+  unknown message method, each give [`ui` errors](OBJECTS_UI.md#errors) and
+  print nothing on stdout. An element from another web plugin is shown by its
+  full name.
+
+### Sources
+
+- **src-1** `int` The first time `dh object` targets a console whose worker
+  serves a package with a view, that view is available. After that,
+  `dh object <view> --help` makes no network request.
+- **src-2** `int` When the worker serves a new version of a package, the next
+  `dh object` run uses it, including any new option.
+- **src-3** `unit` A package without `deephaven.cli`, or a worker without
+  `manifest.json`, adds nothing and isn't an error. Unsupported packages are
+  listed with `Spec version <n>; this dh reads 1.`,
+  `Plugin API <n>; this dh supports 1.` or
+  `Needs dh <range>; this is <version>.` An `rc` build such as `3.1.1-rc.2`
+  uses a package whose `cliVersion` is `>=3.1.1`.
+- **src-4** `unit` A package that defines a `table` view, and two packages
+  that define the same view name, are each listed as `conflict` with
+  `Defines view <name>, which <the built-in <p> plugin|<package>> also defines.`
+  and add nothing. Two packages with differently named views for the same
+  type both work.
+- **src-5** `unit` `dh plugin` and `dh plugin sync`, with and without
+  `-o json`, match [Managing plugins](PLUGINS_TS.md#managing-plugins) for
+  built-in, `local` and worker plugins.
+- **src-6** `unit` With `DH_PLUGIN_PACKAGES`, a local package's view runs with
+  no network requests for plugins, and a rebuild is picked up on the next run.
+- **src-7** `unit` `deephaven-cli-plugin build`, from the `ui` plugin's `.ts`
+  entry, writes a spec matching [Packaging](#packaging-in-a-web-plugin) and a
+  module with no imports. It fails with `<path>: <problem>` for:
+  - a default export not made with `definePlugin`
+  - an invalid view name or a reserved flag
+  - missing `fields`
+  - an import of a Node built-in module
+  - a `boolean` option with `multiple`
+  - an option `default` that's an array without `multiple` (or not one with
+    it), isn't in `choices`, or is set with `required`
+- **src-8** `unit` Plugin requests send no credentials, refuse a redirect
+  `assertTrusted` rejects, and use the profile's CA.
+
+### `ui` in `deephaven.ui`
+
+- **move-1** `int` With the new `deephaven.ui` on a worker and the built-in
+  `ui` plugin removed, every `ui` criterion passes, with source `console`.
+- **move-2** `manual` The web UI shows `deephaven.ui` elements and dashboards
+  from the same package build, with no new errors in the browser console.
