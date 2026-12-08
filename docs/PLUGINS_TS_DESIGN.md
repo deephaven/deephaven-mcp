@@ -368,7 +368,9 @@ its arguments:
    server.
 3. For each package it hasn't cached at that version, fetches its
    `package.json`. Without `deephaven.cli`, it isn't a CLI plugin. Otherwise
-   `dh` fetches the spec and the module, and checks the module's digest.
+   `dh` fetches the spec and the module, and checks the module's digest. If
+   any of these can't be fetched, the package is listed as `unavailable` and
+   not used.
 4. Registers the worker's views.
 
 - **Requests** send no credentials and time out after `DH_TIMEOUT`. They
@@ -478,6 +480,8 @@ and fails if an ID that isn't `manual` has none.
   - infinite recursion
   - 100,001 proxies in use, with
     `<package>: more than 100000 JS API objects in use`
+
+  Waiting longer than `DH_TIMEOUT` on a server call doesn't fail.
 - **sandbox-6** `unit` A JS API error reaches the plugin as an `Error` with
   the API's message. If the plugin doesn't catch it, the command fails as
   `plugin_failed` with that message, and `DH_DEBUG=1` adds the plugin's stack
@@ -490,9 +494,11 @@ and fails if an ID that isn't `manual` has none.
   `allowlist: <key>.<member> isn't in the JS API types`, if a listed member
   isn't in `@deephaven/jsapi-types` or `@deephaven-enterprise/jsapi-types`.
 - **sandbox-9** `manual` Reading a 1,000-row, 10-column viewport one cell at
-  a time takes under 3× as long as the same reads outside the sandbox. The
-  sandbox adds under 1 MB to the compiled `dh`, which runs a built-in plugin
-  with no files beside it.
+  a time takes under 3× as long as the same reads outside the sandbox.
+- **sandbox-10** `unit` When one command runs two plugins, a global one sets
+  is undefined in the other.
+- **sandbox-11** `manual` The sandbox adds under 1 MB to the compiled `dh`,
+  which runs a built-in plugin with no files beside it.
 
 ### Plugin API
 
@@ -505,7 +511,8 @@ and fails if an ID that isn't `manual` has none.
   - a `lines` result that isn't an array of strings:
     `<package>: lines() didn't return an array of strings`
 - **api-2** `unit` `ctx.fail` with each error code exits with that code's
-  exit status and prints the hint. Every code in
+  exit status and prints the hint. A plugin that throws anything else fails
+  as `plugin_failed` with the error's message. Every code in
   [TypeScript Plugins](PLUGINS_TS.md#errors) appears in `dh agents`.
 - **api-3** `unit` These fail as `plugin_invalid`:
   - a module whose digest doesn't match:
@@ -515,6 +522,19 @@ and fails if an ID that isn't `manual` has none.
   - a module missing a view or resolver its spec lists:
     `<package>: module has no <view>` or
     `<package>: module has no resolver for <view>`
+  - a `deephaven.cli.spec` or `module` path outside the package:
+    `<package>: <path> is outside the package`
+  - a spec whose `name` or `version` differs from the manifest's:
+    `<package>: spec doesn't match the manifest`
+- **api-4** `unit` `dh object <view> --help`, `dh agents` and an argument
+  error don't start a plugin runtime.
+- **api-5** `unit` With a test view's options, `maxRows` is `--max-rows`, a
+  boolean that defaults to `true` is turned off with `--no-<name>`, and a
+  `multiple` option collects its repeats into an array. A value not in
+  `choices`, a number option given `abc`, and a missing `required` option
+  each fail as `usage` without starting the plugin.
+- **api-6** `unit` `ctx.progress` writes to stderr, and nothing with
+  `-o json`. `ctx.profile` is the command's profile.
 
 ### Objects
 
@@ -531,10 +551,7 @@ and fails if an ID that isn't `manual` has none.
   `/<view>:<locator>` parts reaches an object two levels down. The view run on
   it gets that id as `ctx.object.id`, and `null` as `ctx.object.name`.
 - **obj-5** `unit` Each example in [Objects errors](OBJECTS.md#errors) gives
-  that output. A missing name fails as `not_found`, `No object <name>`, with
-  the hint ``Run `dh object` to see what's there.`` An unknown view fails as
-  `usage`, `No dh object view <view>`, with the hint
-  ``Run `dh object` to see what each object uses.``
+  that output and error code.
 - **obj-6** `unit` `ctx.childId(locator)` returns `<id>/<view>:<locator>`. An
   empty locator, or one containing `/`, fails as `plugin_failed` with
   `<package>: locator "<locator>" can't be empty or contain /`. Calling it
@@ -554,8 +571,9 @@ and fails if an ID that isn't `manual` has none.
   `__dhObid`.
 - **ui-4** `int` A component that raises an error while rendering, and an
   unknown message method, each give [`ui` errors](OBJECTS_UI.md#errors) and
-  print nothing on stdout. An element from another web plugin is shown by its
-  full name.
+  print nothing on stdout.
+- **ui-5** `int` An element from another web plugin is shown by its full
+  name.
 
 ### Sources
 
@@ -569,7 +587,11 @@ and fails if an ID that isn't `manual` has none.
   listed with `Spec version <n>; this dh reads 1.`,
   `Plugin API <n>; this dh supports 1.` or
   `Needs dh <range>; this is <version>.` An `rc` build such as `3.1.1-rc.2`
-  uses a package whose `cliVersion` is `>=3.1.1`.
+  uses a package whose `cliVersion` is `>=3.1.1`. Spec fields `dh` doesn't
+  know are ignored.
+- **src-10** `unit` A package whose `package.json`, spec or module the worker
+  lists but doesn't serve is listed as `unavailable` with
+  `<url> returned <status>.` and adds nothing.
 - **src-4** `unit` A package that defines a `table` view, and two packages
   that define the same view name, are each listed as `conflict` with
   `Defines view <name>, which <the built-in <p> plugin|<package>> also defines.`
@@ -580,6 +602,7 @@ and fails if an ID that isn't `manual` has none.
   built-in, `local` and worker plugins.
 - **src-6** `unit` With `DH_PLUGIN_PACKAGES`, a local package's view runs with
   no network requests for plugins, and a rebuild is picked up on the next run.
+  It replaces the worker's package of the same name and is listed as `local`.
 - **src-7** `unit` `deephaven-cli-plugin build`, from the `ui` plugin's `.ts`
   entry, writes a spec matching [Packaging](#packaging-in-a-web-plugin) and a
   module with no imports. It fails with `<path>: <problem>` for:
@@ -590,8 +613,11 @@ and fails if an ID that isn't `manual` has none.
   - a `boolean` option with `multiple`
   - an option `default` that's an array without `multiple` (or not one with
     it), isn't in `choices`, or is set with `required`
-- **src-8** `unit` Plugin requests send no credentials, refuse a redirect
-  `assertTrusted` rejects, and use the profile's CA.
+- **src-8** `unit` Plugin requests send no credentials, use the profile's
+  CA, time out after `DH_TIMEOUT`, and refuse `http:` to a host other than
+  localhost and a redirect `assertTrusted` rejects.
+- **src-9** `unit` On Enterprise, `dh` fetches `js-plugins/manifest.json`
+  from the console's `designated.jsApiUrl` without `jsapi/dh-core.js`.
 
 ### `ui` in `deephaven.ui`
 

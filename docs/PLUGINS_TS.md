@@ -74,6 +74,7 @@ formatted for two of them. `url` is the source's, `null` when built in:
   the current console's worker; `local` ones from `DH_PLUGIN_PACKAGES`.
 - **Unusable packages** stay listed, with the reason below, and add nothing:
   - **`unsupported`:** it needs a different `dh` version.
+  - **`unavailable`:** the worker lists it but doesn't serve its files.
   - **`conflict`:** it defines a view name that another plugin also defines,
     and the reason names which. A built-in plugin keeps it; between two
     others, neither package is used. To use it, remove the other plugin from
@@ -102,7 +103,6 @@ or locator, are documented in [Objects](OBJECTS.md#errors).
 | Exit | Code | Meaning | What to do |
 | --- | --- | --- | --- |
 | 2 | `plugin_invalid` | The plugin's files are malformed or don't match its spec | Tell the plugin's author |
-| 2 | `plugin_unavailable` | The plugin's files are gone from the cache or the worker | `dh plugin sync` |
 | 2 | `not_found` | A plugin reported something missing | — |
 | 2 | `conflict` | A plugin reported a conflicting state | — |
 | 4 | `permission_denied` | A plugin reported that you aren't allowed | — |

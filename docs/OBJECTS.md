@@ -242,6 +242,14 @@ What each built-in plugin shows is documented in
 | 2 | `not_found` | No object with that name, or the resolver has no such locator | `dh object`, or the view's output, for what exists |
 
 ```text
+$ dh object table my_tbl2
+✖ No object my_tbl2
+  Run `dh object` to list objects.
+
+$ dh object heatmap my_tbl
+✖ No dh object view heatmap
+  Views: `table`, `ui`, `ui-dashboard`
+
 $ dh object ui my_dash/ui-dashboard:1
 ✖ my_dash/ui-dashboard:1 is Table
   Use `dh object table my_dash/ui-dashboard:1`.
