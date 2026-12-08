@@ -441,36 +441,30 @@ plugins may use, and which of its members. For example:
 
 ## Acceptance criteria
 
-Each criterion is a behavior to test, with:
-
-- **An ID** that never changes and is never reused.
-- **How it's proven:** `unit` (`bun test`, no server), `int` (`bun test`
-  against a local Community server) or `manual` (a run transcript in the PR
-  description).
-
-A test proves a criterion by starting its name with the ID, such as
+Each criterion is a behavior the implementation must prove, with an ID that
+never changes and is never reused. Prove each one with automated tests where
+practical; a criterion marked `manual` is proven by a run transcript in the PR
+instead. Tests and PRs refer to criteria by ID, such as
 `it("obj-3: detail with several views lists them", …)`.
-`bun run acceptance plugins-ts` lists each ID with the tests that prove it,
-and fails if an ID that isn't `manual` has none.
 
 ### Sandbox
 
-- **sandbox-1** `unit` In plugin code, `process`, `require`, `fetch`, `Bun`,
+- **sandbox-1** In plugin code, `process`, `require`, `fetch`, `Bun`,
   `XMLHttpRequest` and `WebSocket` are undefined, including on the global
   object from `Function("return this")()`. Static and dynamic `import` fail.
-- **sandbox-2** `int` With a test allowlist and a ticking table, a plugin
+- **sandbox-2** With a test allowlist and a ticking table, a plugin
   reads the table's `columns` and a viewport's rows, gets three `updated`
   events, and stops them with the function `addEventListener` returned.
-- **sandbox-3** `unit` Using a class or member that isn't on the allowlist,
+- **sandbox-3** Using a class or member that isn't on the allowlist,
   or `constructor`, `__proto__` or `prototype`, throws a `TypeError`:
   `<Class>.<member> is not available to plugins`.
-- **sandbox-4** `unit` Values pass as
+- **sandbox-4** Values pass as
   [Values passed to and from plugins](#values-passed-to-and-from-plugins)
   says. A JS API value plugins can't receive throws
   `<Class>.<member> returned a value plugins can't use`, and a plugin value
   the JS API can't take throws
   `<Class>.<member> was given a value it can't use`.
-- **sandbox-5** `unit` Each of these fails the command as `plugin_failed`,
+- **sandbox-5** Each of these fails the command as `plugin_failed`,
   and `dh` still disconnects and exits normally:
   - an infinite loop, after `DH_TIMEOUT`, with
     `<package>: plugin code ran for more than <n> s without yielding`
@@ -480,27 +474,27 @@ and fails if an ID that isn't `manual` has none.
     `<package>: more than 100000 JS API objects in use`
 
   Waiting longer than `DH_TIMEOUT` on a server call doesn't fail.
-- **sandbox-6** `unit` A JS API error reaches the plugin as an `Error` with
+- **sandbox-6** A JS API error reaches the plugin as an `Error` with
   the API's message. If the plugin doesn't catch it, the command fails as
   `plugin_failed` with that message, and `DH_DEBUG=1` adds the plugin's stack
   trace.
-- **sandbox-7** `unit` Ctrl-C while plugin code runs ends the command as
+- **sandbox-7** Ctrl-C while plugin code runs ends the command as
   `cancelled`, and the plugin sees `ctx.signal.aborted` as true. After a
   command, no event listener the plugin added fires again.
-- **sandbox-8** `unit` A test fails if any never-added member from
+- **sandbox-8** A test fails if any never-added member from
   [The allowlist](#the-allowlist) is on it. Another fails, with
   `allowlist: <key>.<member> isn't in the JS API types`, if a listed member
   isn't in `@deephaven/jsapi-types` or `@deephaven-enterprise/jsapi-types`.
 - **sandbox-9** `manual` Reading a 1,000-row, 10-column viewport one cell at
   a time takes under 3× as long as the same reads outside the sandbox.
-- **sandbox-10** `unit` When one command runs two plugins, a global one sets
+- **sandbox-10** When one command runs two plugins, a global one sets
   is undefined in the other.
 - **sandbox-11** `manual` The sandbox adds under 1 MB to the compiled `dh`,
   which runs a built-in plugin with no files beside it.
 
 ### Plugin API
 
-- **api-1** `unit` `dh` calls a view's `json` with `-o json` and its `lines`
+- **api-1** `dh` calls a view's `json` with `-o json` and its `lines`
   without, never both in one command. With no `lines`, it prints `json`'s
   result as `key: value` lines. These fail as `plugin_failed`:
   - a `json` result that isn't a plain object with each declared field, of
@@ -508,11 +502,11 @@ and fails if an ID that isn't `manual` has none.
     `<package>: result doesn't match fields`
   - a `lines` result that isn't an array of strings:
     `<package>: lines() didn't return an array of strings`
-- **api-2** `unit` `ctx.fail` with each error code exits with that code's
+- **api-2** `ctx.fail` with each error code exits with that code's
   exit status and prints the hint. A plugin that throws anything else fails
   as `plugin_failed` with the error's message. Every code in
   [TypeScript Plugins](PLUGINS_TS.md#errors) appears in `dh agents`.
-- **api-3** `unit` These fail as `plugin_invalid`:
+- **api-3** These fail as `plugin_invalid`:
   - a module whose digest doesn't match:
     `<package>: module doesn't match its digest`
   - a default export not made with `definePlugin`:
@@ -524,33 +518,33 @@ and fails if an ID that isn't `manual` has none.
     `<package>: <path> is outside the package`
   - a spec whose `name` or `version` differs from the manifest's:
     `<package>: spec doesn't match the manifest`
-- **api-4** `unit` `dh object <view> --help`, `dh agents` and an argument
+- **api-4** `dh object <view> --help`, `dh agents` and an argument
   error don't start a plugin runtime.
-- **api-5** `unit` With a test view's options, `maxRows` is `--max-rows`, a
+- **api-5** With a test view's options, `maxRows` is `--max-rows`, a
   boolean that defaults to `true` is turned off with `--no-<name>`, and a
   `multiple` option collects its repeats into an array. A value not in
   `choices`, a number option given `abc`, and a missing `required` option
   each fail as `usage` without starting the plugin.
-- **api-6** `unit` `ctx.progress` writes to stderr, and nothing with
+- **api-6** `ctx.progress` writes to stderr, and nothing with
   `-o json`. `ctx.profile` is the command's profile.
 
 ### Objects
 
-- **obj-1** `int` `dh object`, with and without `-o json`, matches
+- **obj-1** `dh object`, with and without `-o json`, matches
   [Listing](OBJECTS.md#listing). `dh console object` is the same command.
-- **obj-2** `int` `dh object table <name>`, with and without `--reverse`,
+- **obj-2** `dh object table <name>`, with and without `--reverse`,
   matches [Table Objects](OBJECTS_TABLE.md), running the built-in plugin in
   the sandbox.
-- **obj-3** `unit` `dh object detail` gives each hint case in
+- **obj-3** `dh object detail` gives each hint case in
   [Any object](OBJECTS.md#any-object-dh-object-detail), and its `-o json`
   shape. When the view fails, `detail` fails with the same error and prints
   nothing on stdout.
-- **obj-4** `unit` With a test plugin that has a resolver, an id with two
+- **obj-4** With a test plugin that has a resolver, an id with two
   `/<view>:<locator>` parts reaches an object two levels down. The view run on
   it gets that id as `ctx.object.id`, and `null` as `ctx.object.name`.
-- **obj-5** `unit` Each example in [Objects errors](OBJECTS.md#errors) gives
+- **obj-5** Each example in [Objects errors](OBJECTS.md#errors) gives
   that output and error code.
-- **obj-6** `unit` `ctx.childId(locator)` returns `<id>/<view>:<locator>`. An
+- **obj-6** `ctx.childId(locator)` returns `<id>/<view>:<locator>`. An
   empty locator, or one containing `/`, fails as `plugin_failed` with
   `<package>: locator "<locator>" can't be empty or contain /`. Calling it
   from a resolver fails with `<package>: childId is only for views`.
@@ -558,49 +552,49 @@ and fails if an ID that isn't `manual` has none.
 
 ### `ui`
 
-- **ui-1** `int` On a server with `deephaven.ui`, `dh object ui-dashboard` on
+- **ui-1** On a server with `deephaven.ui`, `dh object ui-dashboard` on
   a dashboard holding a `ui.table`, a plotly express figure, a stack, a picker
   and a button prints [The tree](OBJECTS_UI.md#the-tree), with the hint line.
-- **ui-2** `int` `dh object ui` on an element prints it at the root. Its
+- **ui-2** `dh object ui` on an element prints it at the root. Its
   `-o json` matches [JSON](OBJECTS_UI.md#json), with each object's full `id`.
-- **ui-3** `int` Each `[table:<n>]` opens with
+- **ui-3** Each `[table:<n>]` opens with
   `dh object table <name>/ui-dashboard:<n>`, and a table inside an element
   with `<name>/ui-dashboard:<n>/ui:<m>`. Locators match `deephaven.ui`'s
   `__dhObid`.
-- **ui-4** `int` A component that raises an error while rendering, and an
+- **ui-4** A component that raises an error while rendering, and an
   unknown message method, each give [`ui` errors](OBJECTS_UI.md#errors) and
   print nothing on stdout.
-- **ui-5** `int` An element from another web plugin is shown by its full
+- **ui-5** An element from another web plugin is shown by its full
   name.
 
 ### Sources
 
-- **src-1** `int` The first time `dh object` targets a console whose worker
+- **src-1** The first time `dh object` targets a console whose worker
   serves a package with a view, that view is available. After that,
   `dh object <view> --help` makes no network request.
-- **src-2** `int` When the worker serves a new version of a package, the next
+- **src-2** When the worker serves a new version of a package, the next
   `dh object` run uses it, including any new option.
-- **src-3** `unit` A package without `deephaven.cli`, or a worker without
+- **src-3** A package without `deephaven.cli`, or a worker without
   `manifest.json`, adds nothing and isn't an error. Unsupported packages are
   listed with `Plugin API <n>; this dh supports 1.` or
   `Needs dh <range>; this is <version>.` An `rc` build such as `3.1.1-rc.2`
   uses a package whose `cliVersion` is `>=3.1.1`. Spec fields `dh` doesn't
   know are ignored.
-- **src-10** `unit` A package whose `package.json`, spec or module the worker
+- **src-10** A package whose `package.json`, spec or module the worker
   lists but doesn't serve is listed as `unavailable` with
   `<url> returned <status>.` and adds nothing.
-- **src-4** `unit` A package that defines a `table` view, and two packages
+- **src-4** A package that defines a `table` view, and two packages
   that define the same view name, are each listed as `conflict` with
   `Defines view <name>, which <the built-in <p> plugin|<package>> also defines.`
   and add nothing. Two packages with differently named views for the same
   type both work.
-- **src-5** `unit` `dh plugin` and `dh plugin sync`, with and without
+- **src-5** `dh plugin` and `dh plugin sync`, with and without
   `-o json`, match [Managing plugins](PLUGINS_TS.md#managing-plugins) for
   built-in, `local` and worker plugins.
-- **src-6** `unit` With `DH_PLUGIN_PACKAGES`, a local package's view runs with
+- **src-6** With `DH_PLUGIN_PACKAGES`, a local package's view runs with
   no network requests for plugins, and a rebuild is picked up on the next run.
   It replaces the worker's package of the same name and is listed as `local`.
-- **src-7** `unit` `deephaven-cli-plugin build`, from the `ui` plugin's `.ts`
+- **src-7** `deephaven-cli-plugin build`, from the `ui` plugin's `.ts`
   entry, writes a spec matching [Packaging](#packaging-in-a-web-plugin) and a
   module with no imports. It fails with `<path>: <problem>` for:
   - a default export not made with `definePlugin`
@@ -610,15 +604,15 @@ and fails if an ID that isn't `manual` has none.
   - a `boolean` option with `multiple`
   - an option `default` that's an array without `multiple` (or not one with
     it), isn't in `choices`, or is set with `required`
-- **src-8** `unit` Plugin requests send no credentials, use the profile's
+- **src-8** Plugin requests send no credentials, use the profile's
   CA, time out after `DH_TIMEOUT`, and refuse `http:` to a host other than
   localhost and a redirect `assertTrusted` rejects.
-- **src-9** `unit` On Enterprise, `dh` fetches `js-plugins/manifest.json`
+- **src-9** On Enterprise, `dh` fetches `js-plugins/manifest.json`
   from the console's `designated.jsApiUrl` without `jsapi/dh-core.js`.
 
 ### `ui` in `deephaven.ui`
 
-- **move-1** `int` With the new `deephaven.ui` on a worker and the built-in
+- **move-1** With the new `deephaven.ui` on a worker and the built-in
   `ui` plugin removed, every `ui` criterion passes, with source `console`.
 - **move-2** `manual` The web UI shows `deephaven.ui` elements and dashboards
   from the same package build, with no new errors in the browser console.

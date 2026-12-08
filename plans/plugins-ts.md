@@ -7,18 +7,19 @@ links. If this plan and those disagree, they win.
 
 ## Stack
 
-| # | PR | Delivers |
-| --- | --- | --- |
-| 1 | Sandbox and plugin API | `sandbox-*`, `api-*`, `bun run acceptance` |
-| 2 | Objects and the built-in `table` (`--reverse` only) | `obj-*` |
-| 3 | The built-in `ui` | `ui-*` |
-| 4 | Plugin sources, `dh plugin`, `@deephaven/cli-plugin` published | `src-*` |
-| 5 | `ui` moves to `deephaven.ui` (deephaven-plugins, then this repo) | `move-*` |
-| — | `table` options | Its own design in `OBJECTS_TABLE.md`; any time after PR 2 |
-| — | Command plugins | Its own design |
+| # | Scope | Delivers | PR |
+| --- | --- | --- | --- |
+| 1 | Sandbox and plugin API | `sandbox-*`, `api-*` | |
+| 2 | Objects and the built-in `table` (`--reverse` only) | `obj-*` | |
+| 3 | The built-in `ui` | `ui-*` | |
+| 4 | Plugin sources, `dh plugin`, `@deephaven/cli-plugin` published | `src-*` | |
+| 5 | `table` options | Its own design, in `OBJECTS_TABLE.md` | |
+| 6 | `ui` moves to `deephaven.ui` (deephaven-plugins, then this repo) | `move-*` | |
+| — | Command plugins | Its own design | |
 
 Nothing loads code from a server before PR 4. Each PR description lists the
-IDs it delivers and pastes `bun run acceptance plugins-ts` output for them.
+IDs it delivers and the tests that prove them. When a PR merges, link it in
+the PR column; PR 6 links one PR in each repo.
 
 ## Notes
 
@@ -27,10 +28,6 @@ IDs it delivers and pastes `bun run acceptance plugins-ts` output for them.
   `.wasm` with `import … with { type: "file" }` and read it from Bun's virtual
   file system. Limits via `setMemoryLimit`, `setMaxStackSize` and an interrupt
   handler checking `timeoutMs()`.
-- **`bun run acceptance <design>`:** reads the design doc's criteria
-  (`**<id>** \`<how>\``), greps test names for `<id>:`, prints
-  `<id>  <how>  <test files or "—">`, exits 1 for an uncovered non-`manual`
-  ID. Generic over design docs, so later designs reuse it.
 - **Built-ins:** `src/plugins/builtin/<name>/`, built with the same build
   command authors use, embedded by `bun run build`.
 - **`@deephaven/cli-plugin`:** `packages/cli-plugin/`, unpublished until
@@ -48,7 +45,7 @@ IDs it delivers and pastes `bun run acceptance plugins-ts` output for them.
   `documentPatched` (or legacy `documentUpdated`); `documentError` is
   `plugin_failed` with the server's message. Locators count the widget's
   initial `exportedObjects`, then each message's, in arrival order.
-- **PR 5:** build the built-in `ui` module unchanged in deephaven-plugins
+- **PR 6:** build the built-in `ui` module unchanged in deephaven-plugins
   `plugins/ui/src/js` into `dist/cli/` after the web build; then remove
   `src/plugins/builtin/ui/` here. Its allowlist entries stay.
 - **`table` options candidates** (for its own design): rows (filter, sort,
