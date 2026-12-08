@@ -1,6 +1,4 @@
-# Tables
-
-> Stub. `table`'s options aren't designed yet.
+# Table Objects
 
 The built-in `table` [object plugin](OBJECTS.md#object-plugins) provides a
 view for the `Table` type, and no object resolver:
@@ -22,15 +20,35 @@ way: `dh object table my_dash/ui-dashboard:1`.
 
 ## Options
 
-To be designed. Candidates:
+| Option | Effect |
+| --- | --- |
+| `--reverse` | Show rows from last to first |
 
-- Rows: filter, sort, limit or viewport, reverse, distinct.
-- Columns: select, column limit, column types, custom columns.
-- Schema only, with no rows.
-- Formatting and time zone (default: the user's).
-- Totals and column statistics.
-- Download to a file.
-- Adding rows.
+```text
+$ dh object table my_tbl --reverse
+Symbol  Price   Change
+GOOG    176.85  +0.60
+MSFT    411.10  -0.35
+AAPL    189.42  +1.20
+```
 
-Tables can be long and wide, with thousands of columns, so the defaults have
-to limit both.
+## JSON
+
+With `-o json`, `table` prints one JSON line, shown here formatted for
+`my_tbl`. `columns` gives each column's name and type, in order, and each row
+is an array of values in column order. `--reverse` reverses `rows`.
+
+```json
+{
+  "columns": [
+    { "name": "Symbol", "type": "java.lang.String" },
+    { "name": "Price", "type": "double" },
+    { "name": "Change", "type": "double" }
+  ],
+  "rows": [
+    ["AAPL", 189.42, 1.2],
+    ["MSFT", 411.1, -0.35],
+    ["GOOG", 176.85, 0.6]
+  ]
+}
+```

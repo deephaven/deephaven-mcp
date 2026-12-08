@@ -1,9 +1,6 @@
-# `deephaven.ui` objects
+# Deephaven UI Objects
 
-> Draft. This page moves to deephaven-plugins when the `ui` plugin is bundled
-> with `deephaven.ui`. Until then the plugin is built into `dh`.
-
-The `ui` [object plugin](OBJECTS.md#object-plugins) package provides a view
+The built-in `ui` [object plugin](OBJECTS.md#object-plugins) provides a view
 and an object resolver for the `deephaven.ui` element and dashboard types:
 
 | Type | View | Locator |
@@ -146,7 +143,7 @@ formatted for `my_el`:
 }
 ```
 
-The tree has three kinds of node:
+The tree has three kinds of nodes:
 
 - **An element** of the document has `element`, its full element name, and
   `label`, `active`, `selected`, `options` and `children` when it has them.
