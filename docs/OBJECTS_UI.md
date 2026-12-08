@@ -1,5 +1,8 @@
 # Deephaven UI Objects
 
+> This page moves to deephaven-plugins when the `ui` plugin is bundled with
+> `deephaven.ui`. Until then the plugin is built into `dh`.
+
 The built-in `ui` [object plugin](OBJECTS.md#object-plugins) provides a view
 and an object resolver for the `deephaven.ui` element and dashboard types:
 

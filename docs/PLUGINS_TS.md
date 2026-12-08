@@ -4,9 +4,11 @@ Plugins add `dh object` views and resolvers, documented in
 [Object plugins](OBJECTS.md#object-plugins).
 
 A plugin is built into `dh` (`table` and `ui`) or bundled in a Deephaven web
-plugin. Installing the web plugin on a worker provides it, and `dh` fetches
-it from the worker that holds the object, so what `dh` can show matches the
-server, and there's nothing to install in `dh` itself.
+plugin. The `ui` plugin starts built in; the plan is to bundle it with the
+existing `deephaven.ui` web plugin. Installing the web plugin on a worker
+provides it, and `dh` fetches it from the worker that holds the object, so
+what `dh` can show matches the server, and there's nothing to install in `dh`
+itself.
 
 Plugins run in a sandbox. They can use the Deephaven JS API on the object
 they're given, signed in with your profile and limited to its permissions.

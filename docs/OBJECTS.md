@@ -50,7 +50,8 @@ With `-o json`, it prints one JSON line, shown here formatted:
 `dh object <view> <object-id>` shows a "view" of an object. Every view comes
 from an [object plugin](#object-plugins), for the object types it handles. For
 example, `table` comes from the built-in `table` plugin, and `ui` from the
-built-in `ui` plugin. Each view has its own options.
+`ui` plugin (initially built-in but later to be bundled with the `deephaven.ui`
+plugin). Each view has its own options.
 
 The simplest [object id](#object-ids) is the object's name:
 
@@ -217,7 +218,7 @@ as a named one: a table is a table, and a figure is a figure.
 | Plugin | Views | Resolver | Comes from |
 | --- | --- | --- | --- |
 | `table` | `table` for `Table` | — | Built into `dh` |
-| `ui` | `ui` for `deephaven.ui.Element`, `ui-dashboard` for `deephaven.ui.Dashboard` | For both views | Built into `dh` |
+| `ui` | `ui` for `deephaven.ui.Element`, `ui-dashboard` for `deephaven.ui.Dashboard` | For both views | Built into `dh`, until it's bundled with the `deephaven.ui` plugin |
 
 - **Built-in plugins** load the same way as a server's, and run in the same
   sandbox.
