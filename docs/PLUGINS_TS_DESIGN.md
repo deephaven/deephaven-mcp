@@ -59,7 +59,7 @@ flowchart LR
 | **Resolver** | Optional, one per view: turns a locator from that view's output into the object it labels |
 | **Source** | Where plugins come from: `built-in`, `console` (the targeted console's worker) or `local` (`DH_PLUGIN_PACKAGES`) |
 | **Proxy** | What `dh` gives the plugin in place of a JS API object, such as `ctx.object.value` or a value a proxy's method returns. The real object stays in `dh`; using a member of the proxy makes `dh` use it on the real object, if the allowlist permits it |
-| **Allowlist** | The JS API classes and members plugin code may use, shipped with `dh` |
+| **Allowlist** | The JS API classes, interfaces and members plugin code may use, shipped with `dh` |
 
 ## Decisions
 
@@ -404,20 +404,33 @@ Plugin code runs in a QuickJS runtime inside `dh`:
 
 The allowlist is part of `dh`, not of any plugin: plugins and servers can't
 add to it or change it. `src/plugins/allowlist.json` lists each JS API class
-plugins may use, and which of its members. For example:
+or interface plugins may use, and which of its members. For example:
 
 ```json
 {
-  "classes": {
+  "types": {
     "core:Table": ["columns", "size", "setViewport", "addEventListener", "close"],
-    "core:Widget": ["type", "sendMessage", "addEventListener", "exportedObjects", "close"]
+    "core:Widget": ["type", "sendMessage", "addEventListener", "exportedObjects", "close"],
+    "core:WidgetMessageDetails": ["getDataAsString", "exportedObjects"]
+  },
+  "events": {
+    "core:Widget": { "message": "core:WidgetMessageDetails" },
+    "core:Table": { "updated": "core:ViewportData" }
   }
 }
 ```
 
-- Each key is `<api>:<class>`: `core` or `enterprise` for which JS API, then
-  the class's path in it, such as `core:i18n.DateTimeFormat`. Static members
-  are written `static <name>`.
+- Each key is `<api>:<type>`: `core` or `enterprise` for which JS API, then
+  the class's or interface's path in it, such as `core:i18n.DateTimeFormat`.
+  Static members are written `static <name>`.
+- **Declared types:** `dh`'s build reads `@deephaven/jsapi-types` and
+  `@deephaven-enterprise/jsapi-types` and records, for each allowlisted
+  member, the declared type of its result and of its callback's parameters.
+- **Events:** `events` lists, for each type, the events plugins may listen to
+  and each event's `detail` type, since the JS API types declare `detail`
+  only as `T`. `addEventListener` checks the name the plugin passes when it's
+  called; any other event throws
+  `<Class>.addEventListener: event <name> is not available to plugins`.
 - Entries are added only when a plugin needs them, and reviewed with that
   plugin.
 - Members that sign in, create or read credentials, or share objects with
@@ -433,6 +446,7 @@ plugins may use, and which of its members. For example:
 | An array or plain object | A copy |
 | A typed array | A copy, as an array of numbers |
 | An instance of an allowlisted class (matched by `instanceof`, most specific class first) | A proxy |
+| Any other object whose declared type, or event `detail` type from `events`, is on the allowlist, such as a widget message's `WidgetMessageDetails` | A proxy for that type |
 | A function, such as the one `addEventListener` returns | A function in the plugin that calls it, converting arguments and the result by these same rules |
 | A promise | A promise in the plugin. When it resolves, its value is converted by these same rules; for example, a promise of a `dh.Table` resolves to a proxy |
 | Anything else | An error |
@@ -460,7 +474,9 @@ instead. Tests and PRs refer to criteria by ID, such as
   events, and stops them with the function `addEventListener` returned.
 - **sandbox-3** Using a class or member that isn't on the allowlist,
   or `constructor`, `__proto__` or `prototype`, throws a `TypeError`:
-  `<Class>.<member> is not available to plugins`.
+  `<Class>.<member> is not available to plugins`. Listening to an event not in
+  `events` throws `<Class>.addEventListener: event <name> is not available to
+  plugins`.
 - **sandbox-4** Values pass as
   [Values passed to and from plugins](#values-passed-to-and-from-plugins)
   says. A JS API value plugins can't receive throws
@@ -494,6 +510,8 @@ instead. Tests and PRs refer to criteria by ID, such as
   is undefined in the other.
 - **sandbox-11** The compiled `dh` runs a built-in plugin with no files
   beside it.
+- **sandbox-12** A message listener on a real widget gets the event and its
+  `detail` as proxies, and reads `getDataAsString()` and `exportedObjects`.
 
 ### Plugin API
 
