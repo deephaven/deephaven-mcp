@@ -227,8 +227,9 @@ as a named one: a table is a table, and a figure is a figure.
   is used. `dh plugin` shows why. Views of the same type with different names
   don't conflict.
 - **Other plugins** come from the worker of the console `dh object` targets.
-  Where plugins come from and how to manage them is documented in
-  [TypeScript Plugins](PLUGINS_TS.md). How one is defined is documented in
+  Where plugins come from is documented in
+  [TypeScript Plugins](PLUGINS_TS.md), and how to list them in
+  [Plugins](PLUGINS.md#managing-plugins). How one is defined is documented in
   [TypeScript plugins design](PLUGINS_TS_DESIGN.md).
 
 What each built-in plugin shows is documented in

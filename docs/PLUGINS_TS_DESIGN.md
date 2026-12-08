@@ -14,8 +14,8 @@ package and fetched from the server. Either way:
 - It can use only the JS API classes and members on `dh`'s allowlist.
 
 Commands and output are documented in [Objects](OBJECTS.md),
-[Deephaven UI Objects](OBJECTS_UI.md), [Table Objects](OBJECTS_TABLE.md) and
-[TypeScript Plugins](PLUGINS_TS.md).
+[Deephaven UI Objects](OBJECTS_UI.md), [Table Objects](OBJECTS_TABLE.md),
+[TypeScript Plugins](PLUGINS_TS.md) and [Plugins](PLUGINS.md).
 
 ## Overview
 
@@ -589,7 +589,7 @@ instead. Tests and PRs refer to criteria by ID, such as
   and add nothing. Two packages with differently named views for the same
   type both work.
 - **src-5** `dh plugin` and `dh plugin sync`, with and without
-  `-o json`, match [Managing plugins](PLUGINS_TS.md#managing-plugins) for
+  `-o json`, match [Managing plugins](PLUGINS.md#managing-plugins) for
   built-in, `local` and worker plugins.
 - **src-6** With `DH_PLUGIN_PACKAGES`, a local package's view runs with
   no network requests for plugins, and a rebuild is picked up on the next run.
