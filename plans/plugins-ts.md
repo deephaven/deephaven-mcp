@@ -35,7 +35,11 @@ IDs it delivers and pastes `bun run acceptance plugins-ts` output for them.
   command authors use, embedded by `bun run build`.
 - **`@deephaven/cli-plugin`:** `packages/cli-plugin/`, unpublished until
   PR 4. The build imports the entry once to validate, then bundles with
-  esbuild (`format: "esm"`, `platform: "neutral"`).
+  esbuild (`format: "esm"`, `platform: "neutral"`). Versioned on its own
+  semver, apart from `dh`, and published only when it changes; an
+  `apiVersion` bump is a major release. Its `apiVersion` constant and `dh`'s
+  supported versions come from one shared source file. Changelog entries
+  that need a newer `dh` name the first version that has it.
 - **Cache:** `<config dir>/plugins/ts/`: `packages/<encoded name>@<version>/`
   (files plus a `used` timestamp), `sources/<encoded base>.json`, and
   `consoles.json` (console → worker base, for `--help`). `dh plugin sync`
@@ -52,5 +56,9 @@ IDs it delivers and pastes `bun run acceptance plugins-ts` output for them.
   custom columns); schema only; formatting and time zone (default the
   user's); totals and column statistics; download; adding rows. Tables can be
   long and wide (thousands of columns), so defaults must limit both.
+- **`cliVersion` from source:** `dh` run from source (or built locally)
+  reports `package.json`'s version, currently `3.0.0`, so a plugin needing
+  `>=3.2.0` shows as `unsupported`. Candidates: skip the check on the `dev`
+  channel, or keep `package.json` at the next release's version.
 - **Core follow-up:** Core's development registration doesn't serve
   `package.json`; ask Core to. Until then authors use `DH_PLUGIN_PACKAGES`.

@@ -218,7 +218,6 @@ type ValueOption<T, V> = {
 
 ```ts
 interface ObjectContext {
-  args: Record<string, string | string[] | undefined>;
   options: Record<string, string | number | boolean | string[] | number[] | undefined>;
   profile: { name: string; server: string; kind: "enterprise" | "community"; user: string };
   signal: { readonly aborted: boolean };  // Ctrl-C
@@ -344,8 +343,7 @@ The spec, `plugin.json`:
 
 | Field | Value |
 | --- | --- |
-| `schema` | Spec format version: `1` |
-| `api` | Plugin API version: `1` |
+| `apiVersion` | Plugin API version: `1`. The build writes the one its `@deephaven/cli-plugin` provides |
 | `cliVersion` | The `dh` versions the plugin supports: an npm semver range (such as `>=3.2.0 <4.0.0` or `^3.2.0`), checked with `Bun.semver.satisfies` against `dh`'s version without any prerelease suffix, so `3.1.1-rc.2` counts as `3.1.1` |
 | `name`, `version` | The package's; must match the web plugin manifest |
 | `module` | The module's path, relative to `plugin.json` and inside the package |
@@ -353,7 +351,7 @@ The spec, `plugin.json`:
 | `views` | One entry per view: `{ name, description, help?, types, resolver: boolean, options, fields }`, with `options` as `[{ key, flags, type, description, multiple?, choices?, required?, default? }]` |
 
 - `dh` ignores fields it doesn't know.
-- If `dh` doesn't support the `schema` or `api` version, or isn't in the
+- If `dh` doesn't support the `apiVersion`, or isn't in the
   `cliVersion` range, the package is listed as `unsupported` and not used.
 
 ## Loading
@@ -584,8 +582,7 @@ and fails if an ID that isn't `manual` has none.
   `dh object` run uses it, including any new option.
 - **src-3** `unit` A package without `deephaven.cli`, or a worker without
   `manifest.json`, adds nothing and isn't an error. Unsupported packages are
-  listed with `Spec version <n>; this dh reads 1.`,
-  `Plugin API <n>; this dh supports 1.` or
+  listed with `Plugin API <n>; this dh supports 1.` or
   `Needs dh <range>; this is <version>.` An `rc` build such as `3.1.1-rc.2`
   uses a package whose `cliVersion` is `>=3.1.1`. Spec fields `dh` doesn't
   know are ignored.
