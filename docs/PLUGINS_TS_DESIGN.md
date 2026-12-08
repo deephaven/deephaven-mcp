@@ -489,8 +489,8 @@ instead. Tests and PRs refer to criteria by ID, such as
   a time takes under 3× as long as the same reads outside the sandbox.
 - **sandbox-10** When one command runs two plugins, a global one sets
   is undefined in the other.
-- **sandbox-11** `manual` The sandbox adds under 1 MB to the compiled `dh`,
-  which runs a built-in plugin with no files beside it.
+- **sandbox-11** The compiled `dh` runs a built-in plugin with no files
+  beside it.
 
 ### Plugin API
 
