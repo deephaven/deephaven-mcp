@@ -221,7 +221,7 @@ interface ObjectContext {
   options: Record<string, string | number | boolean | string[] | number[] | undefined>;
   profile: { name: string; server: string; kind: "enterprise" | "community"; user: string };
   signal: { readonly aborted: boolean };  // Ctrl-C
-  progress(message: string): void;        // stderr; silent with -o json
+  progress(message: string): void;        // like dh's own progress: stdout, or stderr with -o json
   fail(code: "usage" | "not_found" | "conflict" | "permission_denied" | "plugin_failed",
        message: string, hint?: string): never;
 
@@ -525,8 +525,8 @@ instead. Tests and PRs refer to criteria by ID, such as
   `multiple` option collects its repeats into an array. A value not in
   `choices`, a number option given `abc`, and a missing `required` option
   each fail as `usage` without starting the plugin.
-- **api-6** `ctx.progress` writes to stderr, and nothing with
-  `-o json`. `ctx.profile` is the command's profile.
+- **api-6** `ctx.progress` prints like `dh`'s own progress: on stdout, or on
+  stderr with `-o json`. `ctx.profile` is the command's profile.
 
 ### Objects
 
@@ -538,7 +538,7 @@ instead. Tests and PRs refer to criteria by ID, such as
 - **obj-3** `dh object detail` gives each hint case in
   [Any object](OBJECTS.md#any-object-dh-object-detail), and its `-o json`
   shape. When the view fails, `detail` fails with the same error and prints
-  nothing on stdout.
+  no result.
 - **obj-4** With a test plugin that has a resolver, an id with two
   `/<view>:<locator>` parts reaches an object two levels down. The view run on
   it gets that id as `ctx.object.id`, and `null` as `ctx.object.name`.
@@ -563,7 +563,7 @@ instead. Tests and PRs refer to criteria by ID, such as
   `__dhObid`.
 - **ui-4** A component that raises an error while rendering, and an
   unknown message method, each give [`ui` errors](OBJECTS_UI.md#errors) and
-  print nothing on stdout.
+  print no result.
 - **ui-5** An element from another web plugin is shown by its full
   name.
 
