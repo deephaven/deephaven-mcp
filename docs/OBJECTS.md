@@ -72,7 +72,7 @@ $ dh object ui my_el
 
 `dh object detail <object-id>` shows what `dh` knows about an object: its type,
 then, if one view shows it, that view's output with no options. It takes the
-view's options too:
+view's options too, and checks them once it knows the object's type:
 
 ```text
 $ dh object detail my_tbl --reverse

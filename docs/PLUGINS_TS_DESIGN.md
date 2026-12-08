@@ -376,6 +376,8 @@ its arguments:
   profile's CA, and `assertTrusted` on every redirect.
 - **`--help`** uses the cache, and only fetches if that console has no cache
   yet.
+- **Cache:** packages are cached by name and version and shared across
+  workers, since a published npm version never changes.
 - **Name conflicts:** when two packages define the same view name, a built-in
   plugin keeps it; between two other packages, neither does. Each non-built-in
   package involved is turned off completely and listed as `conflict`.
@@ -431,6 +433,7 @@ plugins may use, and which of its members. For example:
 | An array or plain object | A copy |
 | A typed array | A copy, as an array of numbers |
 | An instance of an allowlisted class (matched by `instanceof`, most specific class first) | A proxy |
+| A function, such as the one `addEventListener` returns | A function in the plugin that calls it, converting arguments and the result by these same rules |
 | A promise | A promise in the plugin. When it resolves, its value is converted by these same rules; for example, a promise of a `dh.Table` resolves to a proxy |
 | Anything else | An error |
 
@@ -519,12 +522,12 @@ instead. Tests and PRs refer to criteria by ID, such as
   - a spec whose `name` or `version` differs from the manifest's:
     `<package>: spec doesn't match the manifest`
 - **api-4** `dh object <view> --help`, `dh agents` and an argument
-  error don't start a plugin runtime.
+  error in `dh object <view>` don't start a plugin runtime.
 - **api-5** With a test view's options, `maxRows` is `--max-rows`, a
   boolean that defaults to `true` is turned off with `--no-<name>`, and a
   `multiple` option collects its repeats into an array. A value not in
   `choices`, a number option given `abc`, and a missing `required` option
-  each fail as `usage` without starting the plugin.
+  each fail as `usage` in `dh object <view>` without starting the plugin.
 - **api-6** `ctx.progress` prints like `dh`'s own progress: on stdout, or on
   stderr with `-o json`. `ctx.profile` is the command's profile.
 
@@ -532,9 +535,10 @@ instead. Tests and PRs refer to criteria by ID, such as
 
 - **obj-1** `dh object`, with and without `-o json`, matches
   [Listing](OBJECTS.md#listing). `dh console object` is the same command.
-- **obj-2** `dh object table <name>`, with and without `--reverse`,
-  matches [Table Objects](OBJECTS_TABLE.md), running the built-in plugin in
-  the sandbox.
+- **obj-2** `dh object table <name>`, with and without `--reverse`, on a
+  small table and on one over both [limits](OBJECTS_TABLE.md#limits), matches
+  [Table Objects](OBJECTS_TABLE.md), running the built-in plugin in the
+  sandbox.
 - **obj-3** `dh object detail` gives each hint case in
   [Any object](OBJECTS.md#any-object-dh-object-detail), and its `-o json`
   shape. When the view fails, `detail` fails with the same error and prints
@@ -591,8 +595,9 @@ instead. Tests and PRs refer to criteria by ID, such as
 - **src-5** `dh plugin` and `dh plugin sync`, with and without
   `-o json`, match [Managing plugins](PLUGINS.md#managing-plugins) for
   built-in, `local` and worker plugins.
-- **src-6** With `DH_PLUGIN_PACKAGES`, a local package's view runs with
-  no network requests for plugins, and a rebuild is picked up on the next run.
+- **src-6** With `DH_PLUGIN_PACKAGES`, a local package's view runs without
+  `dh` fetching that package's files from the worker, and a rebuild is picked
+  up on the next run.
   It replaces the worker's package of the same name and is listed as `local`.
 - **src-7** `deephaven-cli-plugin build`, from the `ui` plugin's `.ts`
   entry, writes a spec matching [Packaging](#packaging-in-a-web-plugin) and a
