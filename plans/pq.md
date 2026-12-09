@@ -66,8 +66,9 @@ Owner: user-a@example.com
 - Detail includes configuration, scheduling, replicas, status, and available
   diagnostics. Help warns that output and agent transcripts may expose secrets
   in environment variables, JVM arguments, or scripts.
-- List JSON: `{"items":[...],"row_ranges":[{"start":0,"end":1}],"total_rows":1,"omitted_rows":0,"total_columns":4,"omitted_columns":0,"is_complete":true}`.
-  Detail JSON is one object and retains serial and name when projected.
+- List JSON uses the shared collection structure without column metadata and
+  includes `selected_index`. Detail JSON is one object and retains serial and
+  name when projected.
 
 ### Shared collection shaping
 
@@ -142,6 +143,50 @@ $ dh pq --sort name --fields name --preview all --max-bytes 128 --allow-partial
   | ... 2 rows omitted ... |
   | zebra-feed         |
 Returned 2 of 4 PQs.
+```
+
+### Collection JSON
+
+Filterable, arbitrarily large collections use an object containing `items` as
+an array of row objects, row ranges, counts, and completeness.
+An optional `selected_index` identifies a selected returned row by zero-based
+index in `items`; it is `null` when no selected row is returned. PQ lists
+always include it, including after filtering or truncation. `--prune-empty`
+does not remove this metadata.
+
+`dh pq -o json --sort name --fields status,serial,name,owner --preview 2 --field-limit 2`:
+
+```json
+{
+  "items": [
+    {"status": "Running", "owner": "alice@example.com"},
+    {"status": "Stopped", "owner": "dave@example.com"}
+  ],
+  "selected_index": 0,
+  "row_ranges": [{"start": 0, "end": 1}, {"start": 3, "end": 4}],
+  "total_rows": 4,
+  "omitted_rows": 2,
+  "total_columns": 4,
+  "omitted_columns": 2,
+  "is_complete": false
+}
+```
+
+An optional `columns` array describes displayed columns by name and type, in
+display order, for collections with arbitrary rather than fixed fields.
+PQ lists omit it. Example for a future Deephaven table:
+
+```json
+{
+  "columns": [{"name": "Symbol", "type": "java.lang.String"}, {"name": "Price", "type": "double"}],
+  "items": [{"Symbol": "AAPL", "Price": 101.5}],
+  "row_ranges": [{"start": 0, "end": 1}],
+  "total_rows": 1,
+  "omitted_rows": 0,
+  "total_columns": 2,
+  "omitted_columns": 0,
+  "is_complete": true
+}
 ```
 
 ### Create and modify
@@ -252,7 +297,7 @@ parsing and lifecycle.
 | # | PR | Contents | ~Lines |
 | --- | --- | --- | --- |
 | 1 | Documentation | User-facing PQ and collection behavior, examples, and constraints; mark unimplemented features as planned. | 300 |
-| 2 | Collection shaping | Field vocabulary, parser, ordering, projection, preview, shared human table rendering, byte cap, tests. | 800 |
+| 2 | Collection shaping | Field vocabulary, parser, ordering, projection, preview, JSON records, shared human table rendering, byte cap, tests. | 800 |
 | 3 | PQ discovery | Enterprise list/detail/use, per-profile selection, tests/docs. | 800 |
 | 4 | PQ create | Server defaults, settings input, create, tests/docs. | 800 |
 | 5 | PQ modify | Sparse overlay, scheduling controls, conflicts, tests/docs. | 800 |
@@ -264,6 +309,8 @@ parsing and lifecycle.
 - `dh pq object` listing and object operations, pending the object ticket.
 - PQ logs, file-based settings input, and an editable detail projection (possible follow-ups).
 - General `--schema` discovery (possible follow-up).
+- Arbitrary-table output and its optional column metadata (follow-up).
+- Other JSON orientations (possible follow-up).
 - Explicit replica selection for exec and language inference from script paths (possible follow-ups).
 - Built-in `jq` or similar output expressions; pipe JSON to an external tool.
 - Global application of shaping to existing commands (possible follow-up).
@@ -275,11 +322,12 @@ parsing and lifecycle.
   distinguishing it from shipped functionality.
 - [ ] (PR 2) Filter grammar, typed fields, sort and reverse order, projection,
   pruning, row-selection modes and conflicts, negative and omitted viewport
-  endpoints, shared table rendering, byte caps, and partial results have tests,
-  including zero rows and an unfit empty result.
+  endpoints, record JSON, shared table rendering, byte caps, and partial
+  results have tests, including zero rows and an unfit empty result.
 - [ ] (PR 3) Initial discovery, list/detail/use, selection per profile, stale
   targets, numeric names and serials, names starting with `name:`, permissions,
-  and JSON are covered.
+  and record JSON with omission metadata and selected indexes are covered,
+  including selections omitted by filtering or truncation.
 - [ ] (PR 4) Create covers settings, defaults, `--no-use`, returned serial, and
   uncertain submission outcomes.
 - [ ] (PR 5) Modify preserves omitted fields, handles permitted clears and
