@@ -24,6 +24,12 @@ then `DH_PROFILE`, then the default profile. Digits select a serial; prefix
 Multiple name matches require a serial. Normalize serial leading zeros; reject
 values outside the signed 64-bit range.
 
+| Target | Selects |
+| --- | --- |
+| `12345` | Serial `12345` |
+| `name:12345` | Name `12345` |
+| `name:name:12345` | Name `name:12345` |
+
 ### PQ in use
 
 ```sh
@@ -74,7 +80,7 @@ headerless. Existing commands remain unchanged.
 | `--sort <fields>` | [AIP-132](https://google.aip.dev/132) ordering; also accepts `asc`. |
 | `--reverse` | Reverse the ordered result. |
 | `--preview <n\|all>` | Return up to N rows split between first and last; default 20. |
-| `--limit <n>` | Return the first N rows. |
+| `--limit <n>` | Return the first N rows; no separate default. |
 | `--tail <n>` | Return the last N rows in their original order. |
 | `--viewport <start:end>` | Return a zero-based, end-exclusive slice. |
 | `--fields <paths>` | Comma-separated field paths, in requested order; [AIP-157](https://google.aip.dev/157)-inspired. |
@@ -86,12 +92,14 @@ headerless. Existing commands remain unchanged.
 - [Filter subset](23152_token_improvement_plan.md#filter-syntax): string equality
   and substring are case-insensitive. Sort is case-sensitive, nulls first
   ascending. Serial sorts numerically; JSON uses a decimal string.
+- Document each collection's filterable, sortable, and selectable fields and
+  their types in command help and the user reference.
 - Filter → sort → reverse → row selection → prune → fields. PQ sort ties retain
   observed order; omitted sort uses server order.
 - `--preview N` returns all rows when at most N match; otherwise first
   `ceil(N/2)` and last `floor(N/2)`. The default preview returns first and
   last 10. Preview, limit, and tail accept `0` for no rows; `--preview all`
-  requests all rows.
+  requests all rows subject to the byte cap.
 - Viewport uses Python-style slices: omitted endpoints mean start/end, negative
   indexes count from the end, and endpoints clip to the filtered, sorted result.
   An empty or reversed interval returns no rows. `--viewport=:` selects all.
@@ -149,8 +157,10 @@ dh pq start prices --restart --wait-until STARTED
 Created prices:123
 ```
 
-- `--json` uses editable field names; flags override JSON, and the create
-  positional name is authoritative. Type-specific fields use JSON.
+- `[settings]` or `--json` supplies a JSON object with editable field names;
+  `--json` takes precedence. Flags override JSON; the create positional name
+  is authoritative. Document each setting's flag, JSON field, and type in help
+  and the user reference. Type-specific fields use JSON.
 - Expose editable settings including scheduling, scheduled restart behavior,
   replicas, permissions, and worker controls. Create uses server defaults;
   prompts name the required flag.
@@ -183,9 +193,10 @@ dh pq delete 123 --force
 
 ### Execution
 
-- Use `dh exec` source forms on a running PQ without changing selection; report
-  identity and export changes. Script errors include traceback and partial
-  changes; interruption after submission reports unknown remote outcome.
+- Use `dh exec` source forms on the running designated worker without changing
+  selection; report PQ and actual worker identity, including replica slot and
+  process ID when available, and export changes. Script errors include traceback
+  and partial changes; interruption after submission reports unknown remote outcome.
 
 ## Errors
 
@@ -253,6 +264,7 @@ parsing and lifecycle.
 - `dh pq object` listing and object operations, pending the object ticket.
 - PQ logs, file-based settings input, and an editable detail projection (possible follow-ups).
 - General `--schema` discovery (possible follow-up).
+- Explicit replica selection for exec and language inference from script paths (possible follow-ups).
 - Built-in `jq` or similar output expressions; pipe JSON to an external tool.
 - Global application of shaping to existing commands (possible follow-up).
 - Live subscriptions, stable pagination cursors, and cross-call snapshots.
@@ -276,6 +288,7 @@ parsing and lifecycle.
   already-started exit status, terminal failures, cancellation, and
   post-acknowledgment continuation are covered.
 - [ ] (PR 7) File, inline, and stdin execution, `--pq` target resolution,
-  traceback, partial changes, and cancellation cleanup are covered.
+  designated worker identity, traceback, partial changes, and cancellation
+  cleanup are covered.
 - [ ] (PRs 3–7) Enterprise integration tests establish the server and worker
   capabilities assumed by each shipped command.
