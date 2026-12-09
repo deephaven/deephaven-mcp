@@ -13,7 +13,7 @@ links. If this plan and those disagree, they win.
 | 2 | Objects and the built-in `table` (`--reverse` only) | `obj-*` | |
 | 3 | The built-in `ui` | `ui-*` | |
 | 4 | Plugin sources, `dh plugin`, `@deephaven/cli-plugin` published | `src-*` | |
-| 5 | `table` options | Its own design, in `OBJECTS_TABLE.md` | |
+| 5 | `table` options | Its own design, in `OBJECTS_TABLE.md`, using the PQ plan's (#223) collection shaping and table rendering | |
 | 6 | `ui` moves to `deephaven.ui` (deephaven-plugins, then this repo) | `move-*` | |
 | — | Command plugins | Its own design | |
 

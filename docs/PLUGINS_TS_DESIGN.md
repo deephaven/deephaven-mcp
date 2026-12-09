@@ -379,7 +379,7 @@ its arguments:
 - **Cache:** packages are cached by name and version and shared across
   workers, since a published npm version never changes.
 - **Name conflicts:** when two packages define the same view name, a built-in
-  plugin keeps it; between two other packages, neither does. Each non-built-in
+  plugin takes priority; between two other packages, neither is used. Each non-built-in
   package involved is turned off completely and listed as `conflict`.
 - **Local packages:** `DH_PLUGIN_PACKAGES` lists package folders, separated by
   `:` (`;` on Windows). `dh` reads them in place on every run, without
@@ -605,11 +605,14 @@ instead. Tests and PRs refer to criteria by ID, such as
 - **src-10** A package whose `package.json`, spec or module the worker
   lists but doesn't serve is listed as `unavailable` with
   `<url> returned <status>.` and adds nothing.
-- **src-4** A package that defines a `table` view, and two packages
-  that define the same view name, are each listed as `conflict` with
-  `Defines view <name>, which <the built-in <p> plugin|<package>> also defines.`
-  and add nothing. Two packages with differently named views for the same
-  type both work.
+- **src-4** Packages that define the same view name are listed as
+  `conflict` and add nothing:
+  - a package that defines a `table` view:
+    `The built-in table plugin already defines a view named "table".`
+  - two packages that define the same view name, each with:
+    `<other package> also defines a view named "<name>".`
+
+  Two packages with differently named views for the same type both work.
 - **src-5** `dh plugin` and `dh plugin sync`, with and without
   `-o json`, match [Managing plugins](PLUGINS.md#managing-plugins) for
   built-in, `local` and worker plugins.
