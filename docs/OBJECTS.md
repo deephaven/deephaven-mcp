@@ -2,8 +2,8 @@
 
 `dh object` shows the objects in a console. Every object has a name and a
 type; how `dh` shows one beyond that comes from **object plugins**. `table`
-is built into `dh`; others come from the server (see
-[TypeScript plugins](PLUGINS_TS.md)). An object no plugin shows is still
+is built into `dh`; others come from the console's worker (see
+[TypeScript Plugins](PLUGINS_TS.md)). An object no plugin shows is still
 listed, with its type.
 
 ## Commands
@@ -56,11 +56,11 @@ plugin). Each view has its own options.
 The simplest [object id](#object-ids) is the object's name:
 
 ```text
-$ dh object table my_tbl --sort Price
+$ dh object table my_tbl --reverse
 Symbol  Price   Change
 GOOG    176.85  +0.60
-AAPL    189.42  +1.20
 MSFT    411.10  -0.35
+AAPL    189.42  +1.20
 
 $ dh object ui my_el
 [flex]
@@ -72,16 +72,16 @@ $ dh object ui my_el
 
 `dh object detail <object-id>` shows what `dh` knows about an object: its type,
 then, if one view shows it, that view's output with no options. It takes the
-view's options too:
+view's options too, and checks them once it knows the object's type:
 
 ```text
-$ dh object detail my_tbl --sort Price
+$ dh object detail my_tbl --reverse
 type: Table
 
 Symbol  Price   Change
 GOOG    176.85  +0.60
-AAPL    189.42  +1.20
 MSFT    411.10  -0.35
+AAPL    189.42  +1.20
 
 More options: `dh object table --help`
 
@@ -180,11 +180,11 @@ Open one: `dh object detail my_dash/ui-dashboard:<locator>`
 An id with segments works anywhere a name does:
 
 ```text
-$ dh object table my_dash/ui-dashboard:1 --sort Price
+$ dh object table my_dash/ui-dashboard:1 --reverse
 Symbol  Price   Change
 GOOG    176.85  +0.60
-AAPL    189.42  +1.20
 MSFT    411.10  -0.35
+AAPL    189.42  +1.20
 
 $ dh object ui my_dash/ui-dashboard:3
 [flex]
@@ -224,15 +224,16 @@ as a named one: a table is a table, and a figure is a figure.
   sandbox.
 - **Conflicts:** a plugin that defines a view name a built-in also defines
   isn't used at all. If two other plugins define the same view name, neither
-  is used.
-  `dh plugin` shows why. Views of the same type with different names don't
-  conflict.
+  is used. `dh plugin` shows why. Views of the same type with different names
+  don't conflict.
 - **Other plugins** come from the worker of the console `dh object` targets.
-  Where plugins come from and how to manage them is in
-  [TypeScript plugins](PLUGINS_TS.md).
+  Where plugins come from is documented in
+  [TypeScript Plugins](PLUGINS_TS.md), and how to list them in
+  [Plugins](PLUGINS.md#managing-plugins). How one is defined is documented in
+  [TypeScript plugins design](PLUGINS_TS_DESIGN.md).
 
-What each built-in plugin shows is in [Tables](OBJECTS_TABLE.md) and
-[`deephaven.ui` objects](OBJECTS_UI.md).
+What each built-in plugin shows is documented in
+[Table Objects](OBJECTS_TABLE.md) and [Deephaven UI Objects](OBJECTS_UI.md).
 
 ## Errors
 
@@ -242,6 +243,14 @@ What each built-in plugin shows is in [Tables](OBJECTS_TABLE.md) and
 | 2 | `not_found` | No object with that name, or the resolver has no such locator | `dh object`, or the view's output, for what exists |
 
 ```text
+$ dh object table my_tbl2
+✖ No object my_tbl2
+  Run `dh object` to list objects.
+
+$ dh object heatmap my_tbl
+✖ No dh object view heatmap
+  Views: `table`, `ui`, `ui-dashboard`
+
 $ dh object ui my_dash/ui-dashboard:1
 ✖ my_dash/ui-dashboard:1 is Table
   Use `dh object table my_dash/ui-dashboard:1`.
@@ -265,4 +274,4 @@ $ dh object table my_dash/1
 ```
 
 Errors from a plugin's own code are listed in
-[TypeScript plugins](PLUGINS_TS.md#errors).
+[TypeScript Plugins](PLUGINS_TS.md#errors).

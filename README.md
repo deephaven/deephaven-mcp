@@ -67,12 +67,13 @@ for object ids, views and JSON output.
 
 ## Plugins
 
-Plugins add commands to `dh`: ways to look at objects, such as
-`dh object ui-dashboard` for `deephaven.ui` dashboards, and new top-level
-commands. They're provided by your Deephaven server, so what `dh` can do
-matches the server it's connected to; there's nothing to install in `dh`
-itself.
-See [TypeScript plugins](docs/PLUGINS_TS.md).
+Plugins add ways to look at objects, such as `dh object ui-dashboard` for
+`deephaven.ui` dashboards. Built-in plugins show tables and `deephaven.ui`
+objects; others come from your Deephaven server, so what `dh` can show matches
+the server it's connected to, and there's nothing to install in `dh` itself.
+See [Plugins](docs/PLUGINS.md) and
+[TypeScript Plugins](docs/PLUGINS_TS.md). Shell plugins, which run tools on
+the same machine, are coming.
 
 ## Auto-update
 
