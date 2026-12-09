@@ -1,6 +1,6 @@
 /**
  * Switching an install to another release channel: the work behind
- * `dh channel use`. Nothing here asks the user anything.
+ * `dh channel use`.
  */
 import type { CommandLifecycle } from "../../cli/lifecycle.ts";
 import { DhError, reasonOf } from "../../errors.ts";
@@ -53,6 +53,10 @@ export async function switchChannel(
   return { from: installed ?? VERSION, to: manifest.version };
 }
 
+/**
+ * Fetches `channel`'s manifest from `url`. Throws `channel_not_found` if the
+ * channel has no published build, `server_unreachable` on any other failure.
+ */
 async function fetchChannelManifest(
   channel: string,
   url: URL,

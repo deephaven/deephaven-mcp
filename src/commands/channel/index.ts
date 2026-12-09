@@ -28,7 +28,7 @@ function shown(v: ChannelVersion): string {
   }
 }
 
-/** `channel` alone lists release, rc and the followed channel, like `auth` lists profiles. */
+/** `channel` alone lists release, rc and the followed channel. */
 export const channel = defineCommand({
   name: "channel",
   description: "List release channels, marking the one this install follows.",

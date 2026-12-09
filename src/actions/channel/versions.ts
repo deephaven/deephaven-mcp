@@ -1,6 +1,6 @@
 /**
  * Reading release channels' current versions: the network side of
- * `dh channel`. Nothing here asks the user anything.
+ * `dh channel`.
  */
 import { channelManifestUrl, fetchManifest, HttpError } from "../../updater.ts";
 
