@@ -34,11 +34,12 @@ async function runOutput(format: string, operation: string) {
   return { stdout, stderr, code };
 }
 
-test("DH_DEBUG=0 suppresses internal stacks; DH_DEBUG=1 shows them", async () => {
+test("DH_DEBUG=0 suppresses diagnostics; DH_DEBUG=1 shows them", async () => {
   const script = `
-    import { reportError } from ${JSON.stringify(outputUrl)};
+    import { debug, reportError } from ${JSON.stringify(outputUrl)};
     const error = new Error("test failure");
     error.stack = "test stack marker";
+    debug("test debug marker");
     reportError(error);
   `;
   for (const [value, enabled] of [
@@ -50,6 +51,7 @@ test("DH_DEBUG=0 suppresses internal stacks; DH_DEBUG=1 shows them", async () =>
     });
     expect(result.code).toBe(0);
     expect(result.stderr.includes("test stack marker")).toBe(enabled);
+    expect(result.stderr.includes("test debug marker")).toBe(enabled);
   }
 });
 
