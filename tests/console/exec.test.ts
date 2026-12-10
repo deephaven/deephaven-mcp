@@ -570,6 +570,55 @@ test.each(["abort", "cleanup"])(
   },
 );
 
+test("exec: cancellation after session registration does not dispatch code", async () => {
+  const store = new Store(
+    join(await tempDir("dh-exec-before-dispatch-"), "cli"),
+  );
+  const ideSession = {
+    close: mock(() => {}),
+    runCode: mock(async () => ({
+      error: "",
+      changes: { created: [], updated: [], removed: [] },
+    })),
+  };
+  const ide = {
+    running: async () => ide,
+    getConsoleTypes: async () => ["python"],
+    startSession: async () => ideSession,
+  };
+  const session = {
+    origin: "https://community.example.com",
+    kind: "community",
+    community: { client: { getAsIdeConnection: async () => ide } },
+  } as unknown as Session;
+  const login = spyOn(auth, "requireAuth").mockResolvedValue(session);
+  const lifecycle = new CommandLifecycle();
+  const register = lifecycle.onCleanup.bind(lifecycle);
+  const onCleanup = spyOn(lifecycle, "onCleanup").mockImplementation(
+    (cleanup) => {
+      register(cleanup);
+      queueMicrotask(() => lifecycle.receiveSignal("SIGINT"));
+    },
+  );
+  try {
+    await expect(
+      runWithLifecycle(lifecycle, () =>
+        execInConsole(store, { code: "x=1" }, undefined, undefined, lifecycle),
+      ),
+    ).rejects.toMatchObject({ code: "cancelled" });
+    await Bun.sleep(0);
+    expect(ideSession.runCode).not.toHaveBeenCalled();
+    expect(ideSession.close).toHaveBeenCalledTimes(1);
+    expect(lifecycle.failureReport).toMatchObject({
+      phase: "opening",
+      outcome: "not_started",
+    });
+  } finally {
+    onCleanup.mockRestore();
+    login.mockRestore();
+  }
+});
+
 test.each(["connection", "running", "languages", "start"])(
   "exec: opening times out during %s without running the script",
   async (stage) => {

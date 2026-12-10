@@ -278,6 +278,7 @@ async function execInConsoleAction(
     resolved.console,
     lifecycle,
   );
+  lifecycle.signal.throwIfAborted();
   lifecycle.setFailureReport({
     phase: "running",
     outcome: "unknown",
