@@ -1,6 +1,7 @@
 import { writeSync } from "node:fs";
 import { styleText } from "node:util";
 import { asDhError, type DhError, type FailureReport } from "./errors.ts";
+import { BIN } from "./version.ts";
 
 /** `-o human` (default) or `-o json`. */
 export type Format = "human" | "json";
@@ -23,6 +24,11 @@ export function out(text = ""): void {
 
 export function err(text: string): void {
   writeSync(2, `${text}\n`);
+}
+
+/** `dh: <text>` on stderr, only under `DH_DEBUG`. */
+export function debug(text: string): void {
+  if (process.env.DH_DEBUG) err(`${BIN}: ${text}`);
 }
 
 /** Progress and notices; never mixed into JSON stdout. */
