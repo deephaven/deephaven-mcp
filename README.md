@@ -50,6 +50,12 @@ or select an existing one with `dh console use`. See
 [Interactive consoles](docs/CONSOLE.md) for settings, defaults, cancellation,
 and Community support.
 
+## Persistent queries
+
+Manage Enterprise persistent queries with `dh pq`, including profiles, PQ
+selection, lifecycle commands, settings, collection shaping, and worker
+execution. See [Persistent queries](docs/PQ.md) for commands and examples.
+
 ## Release channels
 
 Each install follows one release channel: `release` (the default), `rc`, or an

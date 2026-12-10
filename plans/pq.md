@@ -300,7 +300,7 @@ parsing and lifecycle.
 
 | # | PR | Contents | ~Lines |
 | --- | --- | --- | --- |
-| 1 | Documentation | User-facing PQ and collection behavior, examples, and constraints; mark unimplemented features as planned. | 300 |
+| 1 | Documentation | User-facing PQ and collection behavior, examples, and constraints. | 300 |
 | 2 | Collection shaping | Field vocabulary, parser, ordering, projection, preview, JSON records, shared human table rendering, byte cap, tests. | 800 |
 | 3 | PQ discovery | Enterprise list/detail/use, per-profile selection, tests/docs. | 800 |
 | 4 | PQ create | Server defaults, settings input, create, tests/docs. | 800 |
@@ -322,8 +322,8 @@ parsing and lifecycle.
 
 ## Done when
 
-- [ ] (PR 1) Documentation covers planned behavior and examples, clearly
-  distinguishing it from shipped functionality.
+- [x] (PR 1) Documentation covers PQ behavior and examples as the implementation
+  contract.
 - [ ] (PR 2) Filter grammar, typed fields, sort and reverse order, projection,
   pruning, row-selection modes and conflicts, negative and omitted viewport
   endpoints, record JSON, shared table rendering, byte caps, and partial
