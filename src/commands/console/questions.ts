@@ -34,7 +34,7 @@ export async function askExecSource(
   throw new DhError(
     "usage",
     "A code source is required",
-    "Pass `dh exec <file>` or `dh exec -c '<code>'`.",
+    "Pass `dh exec <file>`, `dh exec -c '<code>'`, or pipe code to `dh exec -c`.",
   );
 }
 

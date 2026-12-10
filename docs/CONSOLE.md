@@ -70,8 +70,9 @@ all overrides.
   use `--console` to choose one. Community uses its shared console.
   Using `--console` or the sole running console does not change the selection.
   Without a running selected console, a later unqualified exec becomes
-  ambiguous if another console starts. An auto-created console is selected,
-  as with `dh console create`.
+  ambiguous if another console starts: it fails with exit code 2 without
+  running the script. Choose one with `--console`. An auto-created console is
+  selected, as with `dh console create`.
 - Execution reports created, updated, and removed exports. `-o json` adds the
   console identity and change categories. `-o silent` suppresses success
   output, while warnings and failures remain on stderr.
@@ -79,5 +80,8 @@ all overrides.
   the script itself has no CLI timeout. Interrupting the CLI does not
   necessarily stop a running script on the server.
 - If execution loses its connection or is rejected without a script result,
-  the script outcome is unknown; inspect the console before retrying.
+  the script outcome is unknown. `dh console detail <shortcode>` shows
+  Enterprise console status, not whether the script finished. Inspect server
+  logs or the script's effects before retrying; execution status is not
+  available through the CLI.
   Failures after console creation include its identity, even in silent mode.

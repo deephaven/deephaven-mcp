@@ -1,4 +1,5 @@
 import type { dh } from "@deephaven/jsapi-types";
+import Log, { LoggerLevel } from "@deephaven/log";
 import {
   createJsApiFactories,
   EnterpriseCorePlusManager,
@@ -18,11 +19,16 @@ const server = Bun.serve({
 try {
   const cache = process.argv[2];
   if (!cache) throw new Error("Cache path required");
+  const debugLevel = LoggerLevel.DEBUG;
+  if (debugLevel === undefined)
+    throw new Error("Missing vendor DEBUG log level");
+  Log.setLogLevel(debugLevel);
   await loadEnterpriseApi(
     new URL(`http://127.0.0.1:${server.port}`),
     cache,
     5000,
   );
+  if (process.argv[3] === "uncapped") Log.setLogLevel(debugLevel);
   const connection = { addEventListener() {}, close() {} };
   class CoreClient {
     async login() {}

@@ -21,9 +21,9 @@ import { askExecSource } from "../../src/commands/console/questions.ts";
 import { DhError } from "../../src/errors.ts";
 import * as output from "../../src/output.ts";
 import { lazyPrompter } from "../../src/ui/prompt.ts";
-import { run, tempDir } from "../helpers.ts";
+import { CLI, run, tempDir } from "../helpers.ts";
 
-test("exec source: file and inline sources are validated before execution", async () => {
+test("exec source: validates file and inline sources", async () => {
   const dir = await tempDir("dh-exec-source-");
   const file = join(dir, "analysis.py");
   await writeFile(file, "a = 1\n");
@@ -34,8 +34,40 @@ test("exec source: file and inline sources are validated before execution", asyn
   });
   await expect(askExecSource(undefined, undefined)).rejects.toMatchObject({
     code: "usage",
+    hint: expect.stringContaining("pipe code to `dh exec -c`"),
   });
 });
+
+test.each(["exec", "console exec"])(
+  "%s rejects an empty explicit console before authentication",
+  async (command) => {
+    const dir = await tempDir("dh-exec-empty-target-");
+    const result = await run(
+      [
+        ...CLI,
+        ...command.split(" "),
+        "-c",
+        "x=1",
+        "--console",
+        "",
+        "-o",
+        "json",
+      ],
+      {
+        DH_CONFIG_DIR: dir,
+        DH_AUTO_UPDATE: "off",
+        DH_PROFILE: undefined,
+        DH_SERVER: undefined,
+      },
+    );
+    expect(result.code).toBe(2);
+    expect(result.stdout).toBe("");
+    expect(JSON.parse(result.stderr)).toMatchObject({
+      code: "usage",
+      error: "Console target cannot be empty",
+    });
+  },
+);
 
 test("exec Enterprise: creates a console when none is running", async () => {
   const store = new Store(join(await tempDir("dh-exec-create-"), "cli"));
@@ -766,7 +798,7 @@ test.each([
   ["unsupported", undefined],
   [null, undefined],
 ])(
-  "exec Enterprise: respects console language %s",
+  "exec Enterprise: respects console language %p",
   async (language, expected) => {
     const store = new Store(
       join(await tempDir("dh-exec-enterprise-language-"), "cli"),
@@ -932,22 +964,71 @@ test("exec: a reused console with no changes still emits its JSON result", async
 test("exec: session errors are classified without exposing vendor details", async () => {
   const store = new Store(join(await tempDir("dh-exec-open-error-"), "cli"));
   const failures = [
-    { message: "not authorized SECRET", code: "console_forbidden" },
-    { message: "ECONNREFUSED SECRET", code: "server_unreachable" },
+    {
+      message: "Error: Only Admins may access consoles",
+      code: "console_forbidden",
+      stage: "types",
+    },
+    {
+      message: "Error: Operation not allowed",
+      code: "console_forbidden",
+      stage: "types",
+    },
+    {
+      message: "Error: connect ECONNREFUSED 127.0.0.1:1",
+      code: "server_unreachable",
+      stage: "connection",
+    },
+    {
+      message: "Error: UNAVAILABLE",
+      code: "server_unreachable",
+      stage: "connection",
+    },
+    {
+      message: "Error: Remote console disabled",
+      code: "console_unsupported",
+      stage: "start",
+    },
+    {
+      message: "Error: session type 'python' is not supported",
+      code: "console_unsupported",
+      stage: "start",
+    },
     {
       message: "unsupported console language SECRET",
-      code: "console_unsupported",
+      code: "console_failed",
+      stage: "connection",
     },
-    { message: "unexpected SECRET", code: "console_failed" },
+    {
+      message: "configuration unavailable SECRET",
+      code: "console_failed",
+      stage: "connection",
+    },
+    {
+      message: "unexpected SECRET",
+      code: "console_failed",
+      stage: "connection",
+    },
   ];
-  let failure = { message: "", code: "" };
+  let failure = { message: "", code: "", stage: "" };
+  const ide = {
+    running: async () => ide,
+    getConsoleTypes: async () => {
+      if (failure.stage === "types") throw failure.message;
+      return ["python"];
+    },
+    startSession: async () => {
+      throw failure.message;
+    },
+  };
   const session = {
     origin: "https://community.example.com",
     kind: "community",
     community: {
       client: {
         getAsIdeConnection: async () => {
-          throw new Error(failure.message);
+          if (failure.stage === "connection") throw failure.message;
+          return ide;
         },
       },
     },
@@ -982,10 +1063,14 @@ test("exec: session errors are classified without exposing vendor details", asyn
 test("exec: rejected runCode calls retain unknown outcome and classify failures", async () => {
   const store = new Store(join(await tempDir("dh-exec-run-error-"), "cli"));
   const failures = [
-    { message: "not authorized SECRET", code: "console_forbidden", exit: 4 },
-    { message: "ECONNRESET SECRET", code: "server_unreachable", exit: 5 },
     {
-      message: "unsupported console language SECRET",
+      message: "Error: Only Admins may access consoles",
+      code: "console_forbidden",
+      exit: 4,
+    },
+    { message: "Error: read ECONNRESET", code: "server_unreachable", exit: 5 },
+    {
+      message: "Error: Remote console disabled",
       code: "console_unsupported",
       exit: 5,
     },
@@ -995,7 +1080,7 @@ test("exec: rejected runCode calls retain unknown outcome and classify failures"
   const ideSession = {
     close: mock(() => {}),
     runCode: mock(async () => {
-      throw new Error(message);
+      throw message;
     }),
   };
   const ide = {

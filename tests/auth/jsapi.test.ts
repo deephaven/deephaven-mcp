@@ -47,6 +47,12 @@ test("Enterprise Core+ manager respects CLI logging after API initialization", a
     }
     expect(result.stderr).not.toContain("worker-token");
   }
+  const uncapped = await run(
+    [process.execPath, ...RUNTIME_FLAGS, fixture, cache, "uncapped"],
+    { DH_DEBUG: "1" },
+  );
+  expect(uncapped.code, uncapped.stderr).toBe(0);
+  expect(uncapped.stderr).toContain("worker-token");
 });
 
 test("Core+ API loader handles long proxy paths without mixing modules", async () => {
@@ -96,7 +102,7 @@ test("Core+ API loader handles long proxy paths without mixing modules", async (
   }
 });
 
-test("Core+ API loader retains proxy prefix and isolates server paths", async () => {
+test("Core+ API loader keeps existing loggers quiet or safely redirected", async () => {
   const paths: string[] = [];
   const server = Bun.serve({
     hostname: "127.0.0.1",

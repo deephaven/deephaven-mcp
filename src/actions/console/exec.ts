@@ -85,13 +85,17 @@ export async function resolveExecTarget(
   profileFlag: string | undefined,
   lifecycle: CommandLifecycle,
 ): Promise<ExecTarget> {
-  if (target)
+  if (target !== undefined) {
+    if (!target.trim()) {
+      throw new DhError("usage", "Console target cannot be empty");
+    }
     return await resolveExplicitExecTarget(
       store,
       target,
       profileFlag,
       lifecycle,
     );
+  }
   return await resolveDefaultExecTarget(store, profileFlag, lifecycle);
 }
 
@@ -337,7 +341,7 @@ async function execInConsoleAction(
   };
 }
 
-/** Bound session opening without imposing a deadline on script execution. */
+/** Open a console session within the configured timeout. */
 async function openTimedIdeSession(
   session: Session,
   console: ConsoleInfo,

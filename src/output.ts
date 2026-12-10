@@ -4,7 +4,6 @@ import { debugEnabled } from "./debug.ts";
 import { asDhError, type DhError, type FailureReport } from "./errors.ts";
 import { BIN } from "./version.ts";
 
-/** `-o human` (default), `-o json`, or `-o silent`. */
 export type Format = "human" | "json" | "silent";
 
 let format: Format = "human";

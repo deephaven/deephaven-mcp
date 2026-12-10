@@ -63,7 +63,7 @@ test("CLI exec retains piped source across a saved-CA restart", async () => {
   expect(output.code).not.toBe(0);
   expect(output.stdout).toBe("");
   const error = JSON.parse(output.stderr);
-  expect(error.code).not.toBe("usage");
+  expect(error.code).toBe("server_unreachable");
   expect(error.error).not.toContain("stdin");
 });
 

@@ -120,7 +120,7 @@ async function saveProfile(store: Store, name: string, owner: ConsoleIdentity) {
 }
 
 test.each([false, true])(
-  "exec routing: remembers a %s selected console for later explicit targets",
+  "exec routing: default target (already selected: %p) remembers its owner for later explicit targets",
   async (alreadySelected) => {
     const store = new Store(join(await tempDir("dh-exec-routing-"), "cli"));
     const other = { ...identity, server: "https://other.example.com" };

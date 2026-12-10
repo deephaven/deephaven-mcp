@@ -531,18 +531,18 @@ export function consoleFailureCode(
   | "console_unsupported"
   | "server_unreachable"
   | "console_failed" {
-  const reason = reasonOf(error) ?? "";
-  if (/not authorized/i.test(reason)) return "console_forbidden";
+  const reason = (reasonOf(error) ?? "").replace(/^Error: /, "");
   if (
-    /\b(unavailable|econnrefused|econnreset|etimedout|network error|connection (closed|refused|reset))\b/i.test(
-      reason,
-    )
+    /not authorized/i.test(reason) ||
+    reason === "Only Admins may access consoles" ||
+    reason === "Operation not allowed"
   )
+    return "console_forbidden";
+  if (/\bECONN(?:REFUSED|RESET)\b/.test(reason) || reason === "UNAVAILABLE")
     return "server_unreachable";
   if (
-    /\b(?:console|scripting|language)\b.{0,80}\b(?:unsupported|not supported)\b|\b(?:unsupported|not supported)\b.{0,80}\b(?:console|scripting|language)\b/i.test(
-      reason,
-    )
+    reason === "Remote console disabled" ||
+    /^session type '[^']*' is not supported$/.test(reason)
   )
     return "console_unsupported";
   return "console_failed";
