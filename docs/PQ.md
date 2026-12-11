@@ -133,8 +133,10 @@ failed transition, not server `Completed`.
 Restart requires evidence that the restart occurred. If that state is
 unobservable, the command reports it as unsupported.
 
-Delete prompts unless `--force` is set. `--force` is required with `--no-prompt`
-and in a non-interactive terminal.
+Delete prompts for confirmation unless `--force` is set. `--force` also
+suppresses other prompts; missing required input produces an error with
+guidance. `--no-prompt` alone does not confirm deletion, so use `--force` with
+`--no-prompt` or in a non-interactive terminal.
 
 ## Execution
 
