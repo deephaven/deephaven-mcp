@@ -241,13 +241,16 @@ it runs even when `release-source` fails:
 **Install metadata file**
 
 - Path: `process.execPath + ".meta"` (`dh.meta`, `dh.exe.meta`).
-- Format: a JSON object. Keys used now: `channel` (string) and
-  `lastUpdateCheck` (ISO 8601 string, from `new Date().toISOString()`). Unknown
+- Format: a JSON object. Keys used now: `channel` (string), `version` (the
+  installed build's version, valid semver) and `lastUpdateCheck` (ISO 8601
+  string, from `new Date().toISOString()`). Unknown
   keys are kept on every write. The install scripts write it too, so this
   format is a contract with them.
 - Missing, unparseable, not an object, or an invalid `channel` → treat as `{}`:
-  channel `release`, check due. Never fail a command over it; log the reason
-  under `DH_DEBUG`.
+  channel `release`, check due. A missing or invalid `version` (not
+  `semver.valid`) is unknown, which differs from every manifest version, so
+  the next check installs the channel's build. Never fail a command over it;
+  log the reason under `DH_DEBUG`.
 - Writes: hold `<path>.lock` (the `withFileLock` helper `Store.update()` uses)
   around the whole read, change and rename, so the updater's
   `lastUpdateCheck` write can't undo a concurrent `dh channel use`. Read,
@@ -267,20 +270,28 @@ it runs even when `release-source` fails:
 - Throttle on `lastUpdateCheck` instead of `<exe>.last-update-check`, still
   written before fetching. `DH_UPDATE_INTERVAL` and `DH_AUTO_UPDATE=off` are
   unchanged.
-- Install when `manifest.version !== VERSION`; `manifest.version` must still be
-  valid semver (`semver.valid`), else throw. No higher/lower comparison.
+- Install when `manifest.version` differs from `dh.meta`'s `version` (not the
+  running process's `VERSION`, which is stale once another dh has swapped the
+  executable); `manifest.version` must still be valid semver
+  (`semver.valid`), else throw. No higher/lower comparison. Every swap saves
+  the new `version` with it.
 - Replacing the executable: download outside the lock, then hold the metadata
   file's lock for the swap.
-  - Auto-update: under the lock, re-read `channel` and replace the executable
-    only if it still matches the channel the manifest came from; otherwise (a
-    concurrent `dh channel use`) skip the swap and log it under `DH_DEBUG`. If
+  - Auto-update: under the lock, re-read `dh.meta` and replace the executable
+    only if its `channel` and `version` are still the ones the update started
+    from; otherwise (a concurrent `dh channel use`) skip the swap and log it
+    under `DH_DEBUG`. If
     the lock is busy, skip rather than wait. With `DH_UPDATE_URL` set, the
     manifest's channel is the saved one.
-  - `dh channel use`: under the lock (waiting for it), save `channel` and
-    replace the executable together.
-  - `channel` and the executable only change under that lock, and a failed
-    download changes neither, so the installed build always belongs to the
-    saved channel.
+  - `dh channel use`: write the staged executable and the `dh.meta` temp file
+    first; then, under the lock (waiting for it), rename both into place. If
+    `dh.meta`'s `version` changed since the command started, fail with
+    `internal` (`Another dh installed a build during the switch; nothing
+    changed`) and change nothing. Auto-update never runs after
+    `dh channel use`, even when it fails: the command is its own check.
+  - `channel`, `version` and the executable only change under that lock, and
+    a failed download changes none of them, so the installed build always
+    belongs to the saved channel and matches the saved version.
 - Expose a forced check for `dh channel use`: ignores the throttle and
   `DH_AUTO_UPDATE`, reports `{ from, to }` or "already current", throws on
   failure.
@@ -332,12 +343,16 @@ it runs even when `release-source` fails:
   2. A dev build (`CHANNEL === "dev"`: from source or a local `bun run build`)
      → `usage` error `dh channel use needs an installed dh`, with a hint to
      install it. Dev builds are never replaced, like auto-update.
-  3. Fetch the channel's manifest. 404 → new error code `channel_not_found`
+  3. Fetch the channel's manifest (the same URL `dh channel` uses, ignoring
+     `DH_UPDATE_URL`). 404 → new error code `channel_not_found`
      (exit 2, "No published build on that channel"); network failure →
      `server_unreachable`. Nothing is saved on failure.
-  4. If the version differs, download and verify the build; a failure saves
-     nothing. Then, under the metadata lock, save `channel` and replace the
-     executable together (just save `channel` if the version is the same).
+  4. If the version differs from `dh.meta`'s `version`, download and verify
+     the build; a failure saves
+     nothing. A manifest without this platform's build is `server_unreachable`
+     `Channel <channel> has no <platform> build of <version>; nothing changed`.
+     Then, under the metadata lock, save `channel` and `version` and replace
+     the executable together (just save them if the version is the same).
   5. Human: `✔ Following rc`, then an indented `Updated 3.1.0 → 3.1.1-rc.2`
      or `Already on 3.1.1-rc.2`. Auto-update prints `Updated dh 3.1.0 → 3.1.1`.
      JSON: `{ "channel": "rc", "from": "3.1.0", "to": "3.1.1-rc.2" }`
@@ -486,7 +501,7 @@ Windows.
 
 ### PR 3: CLI
 
-- [ ] **channels-cli-1** Auto-update matches How the CLI updates in
+- [x] **channels-cli-1** Auto-update matches How the CLI updates in
       `docs/RELEASE_ARCHITECTURE.md`: it follows the channel in `dh.meta`, else
       `release`; with `DH_UPDATE_URL` set, installs from that manifest and leaves
       `dh.meta`'s channel unchanged; installs whenever the version differs,
@@ -497,7 +512,7 @@ Windows.
       through a `release` update, and the executable isn't replaced; with the
       lock held by the test, the swap is skipped, not waited on); and never runs
       on a dev build.
-- [ ] **channels-cli-2** `dh channel` and `dh channel use` match
+- [x] **channels-cli-2** `dh channel` and `dh channel use` match
       `docs/CHANNELS.md`: output, JSON and errors (`usage`, `channel_not_found`,
       `server_unreachable`).
       - `dh channel` lists `release` and `rc` with their manifests' versions
@@ -508,15 +523,16 @@ Windows.
         change the listed versions.
       - `dh channel use`: a failed manifest fetch or a failed download leaves
         `dh.meta` and the executable unchanged (unit test: a stubbed download
-        fails, and `dh.meta` still has the old channel); dev builds refuse it.
+        fails, and `dh.meta` still has the old channel); dev builds refuse it;
+        `DH_UPDATE_URL` doesn't change what it installs.
       - No help text or `dh agents` entry names a specific alpha channel
         (nothing matches `/alpha-[a-z0-9]/`; the `alpha-<id>` placeholder is
         fine).
-- [ ] **channels-cli-3** Config folders match Config per channel in
+- [x] **channels-cli-3** Config folders match Config per channel in
       `docs/RELEASE_ARCHITECTURE.md`: `cli` on `release`, `cli-<channel>` on
       other channels, `cli-dev` on dev builds; `DH_CONFIG_DIR` overrides all of
       them.
-- [ ] **channels-cli-4** Non-release builds show `Channel: <channel> (config
+- [x] **channels-cli-4** Non-release builds show `Channel: <channel> (config
       <dir>)` in `dh --help`; `dh -o json` includes `channel`; `dh agents` lists
       `channel`, `channel use` and `channel_not_found`.
 - [ ] **channels-cli-5** (Manual) Installing and updating work end to end on the
@@ -525,6 +541,6 @@ Windows.
      another PR into rc and `DH_UPDATE_INTERVAL=0 dh` updates to the new build.
   2. `dh channel use release` on the rc install switches immediately.
 - [ ] **channels-cli-6** (Manual) Repo setup is applied to the real repo.
-- [ ] **channels-cli-7** The docs match the implementation.
+- [x] **channels-cli-7** The docs match the implementation.
 - [ ] **channels-cli-8** `bun run check` passes; `bun test` passes on Linux,
       macOS and Windows.

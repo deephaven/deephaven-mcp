@@ -1,16 +1,37 @@
 import { createHash } from "node:crypto";
-import { writeSync } from "node:fs";
-import { chmod, readFile, rename, rm, writeFile } from "node:fs/promises";
-import { gt } from "semver";
+import { chmod, rename, rm, writeFile } from "node:fs/promises";
+import { valid } from "semver";
+import { DEV_CHANNEL } from "./channel.ts";
+import {
+  commitInstall,
+  followedChannel,
+  readMeta,
+  type Staged,
+  updateMeta,
+  withMetaLock,
+} from "./install-meta.ts";
 import { isTrustedSource } from "./net.ts";
-import { BIN, REPOSITORY, STANDALONE, VERSION } from "./version.ts";
+import { debug, err } from "./output.ts";
+import { BIN, CHANNEL, REPOSITORY, STANDALONE, VERSION } from "./version.ts";
 
 export const releasesUrl = (repository: string): string =>
   `https://github.com/${repository}/releases`;
-// Baked into every shipped binary; keep this URL and the manifest format stable.
-const DEFAULT_UPDATE_URL = `${releasesUrl(
-  REPOSITORY,
-)}/latest/download/manifest.json`;
+/**
+ * Where a channel's CLIs update from: its channel release's `manifest.json`,
+ * or `DH_UPDATE_URL` if set. Baked into every shipped binary; keep this URL and
+ * the manifest format stable.
+ */
+export function manifestUrl(channel: string): URL {
+  return process.env.DH_UPDATE_URL
+    ? new URL(process.env.DH_UPDATE_URL)
+    : channelManifestUrl(channel);
+}
+
+/** A channel release's `manifest.json`, ignoring `DH_UPDATE_URL`. */
+export const channelManifestUrl = (channel: string): URL =>
+  new URL(
+    `${releasesUrl(REPOSITORY)}/download/cli-channel-${channel}/manifest.json`,
+  );
 const DEFAULT_INTERVAL_HOURS = 24;
 const MAX_REDIRECTS = 5;
 
@@ -27,15 +48,31 @@ export interface Manifest {
   binaries: Record<string, { url: string; sha256: string }>;
 }
 
+/** A non-2xx response; callers check `status` for 404, which means "not published". */
+export class HttpError extends Error {
+  constructor(
+    readonly status: number,
+    url: URL,
+  ) {
+    super(`HTTP ${status} fetching ${url}`);
+    this.name = "HttpError";
+  }
+}
+
 /** Updates only over https, or http to this machine (for tests). */
 function assertTrusted(url: URL): void {
   if (isTrustedSource(url)) return;
   throw new Error(`Refusing to update over insecure URL: ${url}`);
 }
 
-/** Fetches `url`, following redirects by hand so every hop must be trusted. */
-async function fetchOk(url: URL, timeoutMs: number): Promise<Response> {
-  const signal = AbortSignal.timeout(timeoutMs);
+/** Fetches `url`, following redirects by hand so every hop must be trusted. `cancel` aborts it early. */
+async function fetchOk(
+  url: URL,
+  timeoutMs: number,
+  cancel?: AbortSignal,
+): Promise<Response> {
+  const timeout = AbortSignal.timeout(timeoutMs);
+  const signal = cancel ? AbortSignal.any([timeout, cancel]) : timeout;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
     assertTrusted(url);
     const res = await fetch(url, { signal, redirect: "manual" });
@@ -47,39 +84,48 @@ async function fetchOk(url: URL, timeoutMs: number): Promise<Response> {
     }
     if (!res.ok) {
       await res.body?.cancel();
-      throw new Error(`HTTP ${res.status} fetching ${url}`);
+      throw new HttpError(res.status, url);
     }
     return res;
   }
   throw new Error(`Too many redirects fetching ${url}`);
 }
 
-/** Swaps `binary` in for this executable; on Windows the old one is renamed aside first. */
-async function replaceExecutable(binary: Uint8Array): Promise<void> {
+/**
+ * Writes `binary` beside this executable. Committing swaps it in (on Windows,
+ * renaming the old one aside first) and needs the install metadata lock.
+ */
+export async function stageExecutable(binary: Uint8Array): Promise<Staged> {
   const exe = process.execPath;
   // Per-process name, so concurrent updates never rename each other's half-written file.
   const staged = `${exe}.${process.pid}.new`;
+  const discard = () => rm(staged).catch(() => {});
   try {
     await writeFile(staged, binary, { mode: 0o755 });
-    if (process.platform !== "win32") {
-      await chmod(staged, 0o755);
-      await rename(staged, exe);
-      return;
-    }
-    // A running .exe can't be overwritten, but it can be renamed.
-    const old = `${exe}.old`;
-    await rm(old).catch(() => {});
-    await rename(exe, old);
-    try {
-      await rename(staged, exe);
-    } catch (e) {
-      await rename(old, exe);
-      throw e;
-    }
+    if (process.platform !== "win32") await chmod(staged, 0o755);
   } catch (e) {
-    await rm(staged).catch(() => {});
+    await discard();
     throw e;
   }
+  return {
+    discard,
+    async commit() {
+      if (process.platform !== "win32") {
+        await rename(staged, exe);
+        return;
+      }
+      // A running .exe can't be overwritten, but it can be renamed.
+      const old = `${exe}.old`;
+      await rm(old).catch(() => {});
+      await rename(exe, old);
+      try {
+        await rename(staged, exe);
+      } catch (e) {
+        await rename(old, exe);
+        throw e;
+      }
+    },
+  };
 }
 
 /** Minimum time between update checks: `$DH_UPDATE_INTERVAL` hours, else the default. */
@@ -90,20 +136,66 @@ function intervalMs(): number {
   return (valid ? hours : DEFAULT_INTERVAL_HOURS) * 3_600_000;
 }
 
-/** Records a check attempt; returns false if the last one was too recent. */
-async function claimCheck(): Promise<boolean> {
-  const stamp = `${process.execPath}.last-update-check`;
-  const last = Number(await readFile(stamp, "utf8").catch(() => "0"));
-  const elapsed = Date.now() - last;
+/** Records a check attempt in the install metadata; returns false if the last one was too recent. */
+async function claimCheck(lastUpdateCheck?: string): Promise<boolean> {
+  // A missing or unparseable time is NaN, so the check is due.
+  const elapsed = Date.now() - Date.parse(lastUpdateCheck ?? "");
   if (elapsed >= 0 && elapsed < intervalMs()) return false;
   // Written before fetching so failed or slow checks are throttled too.
-  await writeFile(stamp, String(Date.now()));
+  // If another dh holds the lock, the time isn't saved but the check still runs.
+  await updateMeta(
+    { lastUpdateCheck: new Date().toISOString() },
+    { wait: false },
+  );
   return true;
 }
 
+/** Fetches the manifest at `url`; throws if its version isn't valid semver. */
+export async function fetchManifest(
+  url: URL,
+  cancel?: AbortSignal,
+): Promise<Manifest> {
+  const res = await fetchOk(url, 5_000, cancel);
+  const manifest = (await res.json()) as Manifest;
+  // Strict: rejects "3.0" and "v3.0.0" (unlike Bun.semver).
+  if (typeof manifest.version !== "string" || !valid(manifest.version)) {
+    throw new Error(`Invalid version in ${url}: ${manifest.version}`);
+  }
+  return manifest;
+}
+
 /**
- * Runs after every command in a compiled binary: if a check is due, fetches the
- * manifest and installs a newer build. `DH_AUTO_UPDATE=off` disables it.
+ * Downloads `manifest`'s build for this platform and verifies its SHA-256, when
+ * its version differs from `installed` (higher or lower). Returns the binary,
+ * or undefined when the version is the same. An unknown `installed` always
+ * downloads. The caller swaps it in.
+ */
+export async function download(
+  manifest: Manifest,
+  manifestUrl: URL,
+  installed: string | undefined,
+  cancel?: AbortSignal,
+): Promise<Uint8Array | undefined> {
+  if (manifest.version === installed) return undefined;
+  const asset = manifest.binaries[PLATFORM];
+  if (!asset) throw new Error(`No ${PLATFORM} build in ${manifestUrl}`);
+
+  const url = new URL(asset.url, manifestUrl);
+  const binary = new Uint8Array(
+    await (await fetchOk(url, 5 * 60_000, cancel)).arrayBuffer(),
+  );
+  const digest = createHash("sha256").update(binary).digest("hex");
+  if (digest !== asset.sha256.toLowerCase()) {
+    throw new Error(`Checksum mismatch for ${url}`);
+  }
+  return binary;
+}
+
+/**
+ * Runs after every command in a compiled binary: if a check is due, fetches
+ * the followed channel's manifest and installs its build if its version
+ * differs from the installed one in dh.meta. `DH_AUTO_UPDATE=off` disables it;
+ * `dev` builds never update.
  */
 export async function autoUpdate(): Promise<void> {
   // From source, execPath is the bun runtime, which must never be replaced.
@@ -112,29 +204,42 @@ export async function autoUpdate(): Promise<void> {
     // Left by the previous update; deletable once that process has exited.
     await rm(`${process.execPath}.old`).catch(() => {});
   }
+  if (CHANNEL === DEV_CHANNEL) return;
   if (process.env.DH_AUTO_UPDATE === "off") return;
-  if (!(await claimCheck())) return;
+  const meta = await readMeta();
+  if (!(await claimCheck(meta.lastUpdateCheck))) return;
 
-  const manifestUrl = new URL(process.env.DH_UPDATE_URL || DEFAULT_UPDATE_URL);
-  const manifest = (await (
-    await fetchOk(manifestUrl, 5_000)
-  ).json()) as Manifest;
-  // Strict: throws on an invalid version (unlike Bun.semver, which accepts "3.0").
-  if (!gt(manifest.version, VERSION)) return;
-
-  const asset = manifest.binaries[PLATFORM];
-  if (!asset) return;
-
-  const url = new URL(asset.url, manifestUrl);
-  const binary = new Uint8Array(
-    await (await fetchOk(url, 5 * 60_000)).arrayBuffer(),
-  );
-  const digest = createHash("sha256").update(binary).digest("hex");
-  if (digest !== asset.sha256.toLowerCase()) {
-    throw new Error(`Checksum mismatch for ${url}`);
+  const channel = followedChannel(meta);
+  const installed = meta.version;
+  const url = manifestUrl(channel);
+  const manifest = await fetchManifest(url);
+  // Stay on this build when the channel has none for this platform.
+  if (!manifest.binaries[PLATFORM]) return;
+  const binary = await download(manifest, url, installed);
+  if (!binary) return;
+  const build = await stageExecutable(binary);
+  try {
+    // Swap under the dh.meta lock, and only if dh.meta's channel and version
+    // are still the ones this update started from: a `dh channel use` in
+    // another terminal may have changed both during the download. A busy lock
+    // means another dh is swapping or saving; the next check tries again.
+    const swapped = await withMetaLock(
+      async () => {
+        const now = await readMeta();
+        if (followedChannel(now) !== channel || now.version !== installed) {
+          debug("another dh changed the install during the update; skipping");
+          return false;
+        }
+        await commitInstall(build, { version: manifest.version });
+        return true;
+      },
+      { wait: false },
+    );
+    if (swapped) {
+      err(`Updated ${BIN} ${installed ?? VERSION} → ${manifest.version}`);
+    }
+  } finally {
+    // Gone once committed.
+    await build.discard();
   }
-
-  await replaceExecutable(binary);
-  // Not console: it is silenced while the Deephaven client libraries run.
-  writeSync(2, `Updated ${BIN} ${VERSION} -> ${manifest.version}\n`);
 }
