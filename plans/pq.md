@@ -233,8 +233,11 @@ dh pq delete 123 --force
   not an already running observation. If unobservable, report unsupported.
 - Interruption or lost response reports last state, acknowledgment, outcome,
   and `dh pq detail <serial>` follow-up.
-- Delete prompts; `--force` skips confirmation and is required with
+- Delete prompts; `--force` approves deletion and implies `--no-prompt`.
+  Other missing required input fails with guidance rather than prompting.
+  `--no-prompt` alone does not approve deletion; `--force` is required with
   `--no-prompt` or no terminal. Finish questions before submission.
+- Apply the same `--force` behavior to `dh console delete`.
 
 ### Execution
 
@@ -269,6 +272,7 @@ blind retries when a request may have been accepted.
 | `src/actions/pq/` | Discovery, selection, settings, lifecycle, and execution. |
 | `src/commands/pq/` | Command specs, questions, flags, and presentation; register under root. |
 | `src/actions/collection/` | Shared typed field vocabulary, shaping, counts, and projection. |
+| `src/commands/console/`, `src/cli/` | Refactor console deletion and prompt handling for `--force`. |
 | `src/cli/`, `src/output.ts`, `src/errors.ts` | Empty success and failure reports. |
 | `tests/pq/`, `tests/collection/`, integration tests, `docs/` | Contracts, server behavior, and user reference. |
 
@@ -301,7 +305,7 @@ parsing and lifecycle.
 | 3 | PQ discovery | Enterprise list/detail/use, per-profile selection, tests/docs. | 800 |
 | 4 | PQ create | Server defaults, settings input, create, tests/docs. | 800 |
 | 5 | PQ modify | Sparse overlay, scheduling controls, conflicts, tests/docs. | 800 |
-| 6 | PQ lifecycle | Start, stop, delete, acknowledgment, waits, tests/docs. | 800 |
+| 6 | PQ lifecycle | Start, stop, delete, acknowledgment, waits, console `--force` refactor, tests/docs. | 800 |
 | 7 | PQ execution | Explicit PQ worker and shared exec behavior, tests/docs. | 800 |
 
 ## Out of scope
@@ -335,6 +339,8 @@ parsing and lifecycle.
 - [ ] (PR 6) Start, restart, stop, delete, valid and invalid wait modes,
   already-started exit status, terminal failures, cancellation, and
   post-acknowledgment continuation are covered.
+- [ ] (PR 6) PQ and console delete test `--force` without prompts, missing
+  required input, and `--no-prompt` without `--force`.
 - [ ] (PR 7) File, inline, and stdin execution, `--pq` target resolution,
   designated worker identity, traceback, partial changes, and cancellation
   cleanup are covered.
