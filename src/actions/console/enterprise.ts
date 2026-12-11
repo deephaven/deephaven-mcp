@@ -523,6 +523,31 @@ export async function waitForConsoleDeletion(
   }
 }
 
+/** Classify permission and transport failures without exposing vendor details. */
+export function consoleFailureCode(
+  error: unknown,
+):
+  | "console_forbidden"
+  | "console_unsupported"
+  | "server_unreachable"
+  | "console_failed" {
+  const reason = (reasonOf(error) ?? "").replace(/^Error: /, "");
+  if (
+    /not authorized/i.test(reason) ||
+    reason === "Only Admins may access consoles" ||
+    reason === "Operation not allowed"
+  )
+    return "console_forbidden";
+  if (/\bECONN(?:REFUSED|RESET)\b/.test(reason) || reason === "UNAVAILABLE")
+    return "server_unreachable";
+  if (
+    reason === "Remote console disabled" ||
+    /^session type '[^']*' is not supported$/.test(reason)
+  )
+    return "console_unsupported";
+  return "console_failed";
+}
+
 /** Apply a timeout and translate API failures into console-specific errors. */
 async function call<T>(value: Promise<T>, operation: string): Promise<T> {
   try {
@@ -538,7 +563,7 @@ async function call<T>(value: Promise<T>, operation: string): Promise<T> {
   } catch (error) {
     if (error instanceof DhError) throw error;
     const detail = reasonOf(error);
-    if (/not authorized/i.test(detail ?? "")) {
+    if (consoleFailureCode(error) === "console_forbidden") {
       throw new DhError(
         "console_forbidden",
         `The server denied permission to ${operation}`,
