@@ -4,6 +4,52 @@ This reference describes the fields exposed by Enterprise persistent-query
 configuration and runtime objects. Names use the JSON field names accepted by
 `dh pq -o json`, create and modify settings, and the Enterprise API vocabulary.
 
+## Create and modify flags
+
+These flags apply to both `dh pq create` and `dh pq modify`, except
+`--pq-name` (modify only). Editable fields without a flag use `--json` or
+positional JSON. See [create and modify](PQ.md#create-and-modify) for input
+precedence and replacement behavior.
+
+| Flag | JSON field | Value |
+| --- | --- | --- |
+| `--pq-name <name>` | `name` | New name; modify only. |
+| `--configuration-type <type>` | `type` | `Script` or `RunAndDone`. |
+| `--enabled` / `--disabled` | `enabled` | Enable or disable the PQ. |
+| `--owner <user>` | `owner` | Owner username. |
+| `--server <name>` | `dbServerName` | Enterprise server pool. |
+| `--engine <name>` | `workerKind` | Worker engine. |
+| `--language <language>` | `scriptLanguage` | `Python` or `Groovy`, case-insensitive. |
+| `--git-script-path <path>` / `--script-path <path>` | `scriptPath` | Server repository script path. |
+| `--script-body <code>` | `scriptCode` | Inline script. |
+| `--script-body-path <path>` | `scriptCode` | Local script file, or `-` for stdin. |
+| `--heap-size-gb <n>` | `heapSize` | Heap size in GB. |
+| `--additional-memory-gb <n>` | `additionalMemory` | Additional worker memory in GB. |
+| `--data-memory-ratio <n>` | `dataMemoryRatio` | Buffer pool to heap ratio. |
+| `--jvm-profile <name>` | `jvmProfile` | JVM profile name. |
+| `--jvm-arg <arg>` | `jvmArguments` | One argument; repeatable. |
+| `--class-path <path>` | `classpathAdditions` | One server-side classpath entry; repeatable. |
+| `--env <key=value>` | `envVarEntries` | One environment variable; repeatable. |
+| `--enable-gc-logs` / `--disable-gc-logs` | `enableGcLogs` | Enable or disable GC logs. |
+| `--init-timeout-ms <n>` | `timeout` | Initialization timeout in whole milliseconds. |
+| `--python-venv <json>` | `pythonControl` | JSON object serialized into the string field. |
+| `--generic-worker-control <json>` | `genericWorkerControl` | JSON worker-control text. |
+| `--kubernetes-control <json>` | `kubernetesControl` | JSON worker-control text. |
+| `--schedule <key=value>` | `scheduling` | One scheduler entry; repeatable. |
+| `--auto-delete-timeout <seconds>` | `scheduling`, `typeSpecificFields` | Replace scheduler and termination delay. |
+| `--replica-count <n>` | `replicaCount` | Desired replicas. |
+| `--spare-count <n>` | `spareCount` | Desired spares. |
+| `--assignment-policy <policy>` | `assignmentPolicy` | Worker assignment policy. |
+| `--assignment-policy-params <value>` | `assignmentPolicyParams` | Assignment policy parameters. |
+| `--admin-group <group>` | `adminGroups` | One admin group; repeatable. |
+| `--viewer-group <group>` | `viewerGroups` | One viewer group; repeatable. |
+| `--restart-users <policy>` | `restartUsers` | `RU_ADMIN`, `RU_ADMIN_AND_VIEWERS`, or `RU_VIEWERS_WHEN_DOWN`. |
+
+`--env` splits on the first `=` and stores alternating names and values.
+`--python-venv` accepts an object such as `{"ephemeral_venv":true}` and
+replaces the entire `pythonControl` document. Timeout updates via either the
+flag or JSON must be whole milliseconds.
+
 ## Identity and status
 
 | Field | JSON type | Editable | Description |
@@ -26,14 +72,14 @@ configuration and runtime objects. Names use the JSON field names accepted by
 | `scriptPath` | String or null | Yes | Script path. |
 | `scriptCode` | String or null | Yes | Script source. |
 | `heapSize` | Number | Yes | Heap size in GB. |
-| `additionalMemory` | Number | Yes | Additional worker memory. |
-| `dataMemoryRatio` | Number | Yes | Data memory ratio. |
+| `additionalMemory` | Number | Yes | Additional worker memory in GB. |
+| `dataMemoryRatio` | Number | Yes | Buffer pool to heap ratio. |
 | `jvmProfile` | String | Yes | JVM profile. |
 | `jvmArguments` | Array of strings | Yes | One JVM argument per array element. |
 | `classpathAdditions` | Array of strings | Yes | Additional classpath entries. |
 | `envVarEntries` | Array of strings | Yes | Alternating environment variable names and values. |
 | `enableGcLogs` | Boolean | Yes | Whether GC logging is enabled. |
-| `timeout` | Number | Yes | Worker initialization timeout. |
+| `timeout` | Number | Yes | Worker initialization timeout in milliseconds. |
 | `genericWorkerControl` | String or null | Yes | JSON worker-control text for generic workers. |
 | `kubernetesControl` | String or null | Yes | JSON worker-control text for Kubernetes. |
 | `pythonControl` | String or null | Yes | JSON worker-control text for Python workers. |
@@ -74,11 +120,10 @@ Scheduling entries use the Enterprise API string format. The server supplies
 default entries, for example `StartTime=07:55:00`, and the query editor parses
 them.
 
-Scheduled restart behavior has a query-specific setting named
-`restartWhenRunning`.
-
-`restartWhenRunning` controls scheduled restart behavior; it does not restart
-a running worker on save. Use `dh pq start --restart` for an immediate restart.
+`RestartWhenRunning=Yes` or `RestartWhenRunning=No` is an entry in
+`scheduling`. When changing it, include all scheduling entries to retain:
+the supplied list replaces the whole schedule. It controls scheduled restart,
+not an immediate restart; use `dh pq start --restart` for that.
 
 ## Replicas and assignment
 
@@ -129,7 +174,7 @@ and through `replicas[n].status` for each replica.
 | --- | --- | --- | --- |
 | `adminGroups` | Array of strings | Yes | Groups allowed to administer the PQ. |
 | `viewerGroups` | Array of strings | Yes | Groups allowed to view the PQ. |
-| `restartUsers` | Integer | Yes | Restart user count or policy value. |
+| `restartUsers` | Integer | Yes | Restart policy: `1` for admins, `2` for admins and viewers, `4` for viewers when down. |
 
 ## Type-specific fields
 
@@ -137,9 +182,11 @@ and through `replicas[n].status` for each replica.
 
 ```json
 {
-  "TerminationDelay": {
-    "type": "long",
-    "value": "600000"
+  "typeSpecificFields": {
+    "TerminationDelay": {
+      "type": "long",
+      "value": "600000"
+    }
   }
 }
 ```

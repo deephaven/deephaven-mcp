@@ -94,19 +94,38 @@ the selected PQ in `items`, or is `null` when the selected PQ is absent.
 ## Create and modify
 
 ```sh
-dh pq create prices --script-path /queries/prices.py --language Python \
+dh pq create prices --git-script-path queries/prices.py --language Python \
   --server analytics --heap-size-gb 8
+dh pq modify prices --heap-size-gb 16 --disabled
+dh pq modify prices --env MODE=test --env REGION=east
 dh pq modify prices --json '{"heapSize":16,"enabled":false}'
 dh pq start prices --restart --wait-until STARTED
 ```
+
+The [PQ field reference](PQ_FIELDS.md) lists the settings flags, their JSON
+field names, and value types. Use the same flags for create and modify, except
+`--pq-name`, which renames an existing PQ.
 
 Create uses the positional name as its authoritative name. `[settings]` or
 `--json` supplies a JSON object with editable field names. `--json` takes
 precedence over positional JSON settings. Flags override matching JSON fields.
 
-Create uses server defaults. Modify preserves omitted fields. `null` clears
-fields that permit clearing. Modify rejects empty updates, unknown or read-only
-fields, and supported server-version conflicts.
+Create uses server defaults. Modify preserves omitted fields; supplied arrays
+replace existing arrays rather than appending. Repeatable flags replace their
+whole corresponding array, so include all entries to retain. Inspect
+`dh pq detail` before changing a list or scheduling. Use an empty JSON array to
+clear a list, or `null` for fields that permit clearing. Modify rejects empty
+updates, unknown or read-only fields, and supported server-version conflicts.
+
+`--script-body` supplies inline code; `--script-body-path` reads a local file
+or `-` for stdin and stores its contents. `--git-script-path` references a
+path in the server's script repository; `--script-path` is its alias. Supply
+only one script source.
+
+`--schedule` and `--auto-delete-timeout` are mutually exclusive. The latter
+installs a temporary scheduler with the specified idle timeout in seconds;
+`0` installs a permanent continuous scheduler. It changes scheduling and the
+type-specific termination delay. Do not combine it with those settings in JSON.
 
 Editable settings include scheduling, scheduled restart behavior, replicas,
 permissions, and worker controls. Running workers may retain old settings until
