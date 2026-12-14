@@ -11,14 +11,14 @@ size, and JSON shape.
 | `--filter <expression>` | AIP-160 expression over documented scalar fields. |
 | `--sort <fields>` | AIP-132 field ordering. Also accepts `asc`. |
 | `--reverse` | Reverse the ordered result. |
-| `--preview <n\|all>` | Split up to N rows between the first and last rows. |
+| `--preview <n\|all>` | Split up to N rows between the first and last rows; default 20 (10 from each end). |
 | `--limit <n>` | Return the first N rows. |
 | `--tail <n>` | Return the last N rows in their original order. |
 | `--viewport <start:end>` | Return a zero-based, end-exclusive Python-style slice. |
 | `--fields <paths>` | Select comma-separated field paths in the requested order. |
 | `--field-limit <n\|all>` | Display N fields or `all`. |
 | `--prune-empty` | Recursively remove nulls, empty strings, empty arrays, and empty objects. |
-| `--max-bytes <n>` | Limit UTF-8 output to N bytes. Use `0` to disable the limit. |
+| `--max-bytes <n>` | Limit UTF-8 output to N bytes; default 1,048,576. Use `0` to disable the limit. |
 | `--allow-partial` | Permit fewer selected rows when needed to fit the byte limit. |
 
 Every command documents which fields are filterable, sortable, and selectable
@@ -31,7 +31,7 @@ The filter subset supports string equality and substring matching:
 ```text
 owner = "user-a@example.com"
 status = "Running"
-name ~ "feed"
+name : "feed"
 ```
 
 String equality and substring matching are case-insensitive. The exact operator
