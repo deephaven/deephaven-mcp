@@ -17,8 +17,10 @@
     "@deephaven-enterprise/jsapi-nodejs": "2026.1.59",
     "@deephaven/log": "^1.8.0",
     "@deephaven/jsapi-nodejs": "^1.29.0",
+    "@jitl/quickjs-wasmfile-release-sync": "0.32.0",
     "commander": "^15.0.0",
     "ink": "^7.1.1",
+    "quickjs-emscripten-core": "0.32.0",
     "react": "^19.2.0",
     "semver": "^7.8.5"
   },

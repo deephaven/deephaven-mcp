@@ -9,11 +9,11 @@ links. If this plan and those disagree, they win.
 
 | # | Scope | Delivers | PR |
 | --- | --- | --- | --- |
-| 1 | Sandbox and plugin API | `sandbox-*`, `api-*` | |
-| 2 | Objects and the built-in `table` (`--reverse` only) | `obj-*` | |
+| 1 | Sandbox | `sandbox-*` | |
+| 2 | Plugin API, objects and the built-in `table` (`--reverse` only) | `api-*`, `obj-*` | |
 | 3 | The built-in `ui` | `ui-*` | |
 | 4 | Plugin sources, `dh plugin`, `@deephaven/cli-plugin` published | `src-*` | |
-| 5 | `table` options | Its own design, in `OBJECTS_TABLE.md`, using the PQ plan's (#223) collection shaping and table rendering | |
+| 5 | `table` options | Its own design, in `OBJECTS_TABLE.md`, using the PQ plan's (#223) collection shaping and table rendering, with the `ctx` table helpers | |
 | 6 | `ui` moves to `deephaven.ui` (deephaven-plugins, then this repo) | `move-*` | |
 | — | Command plugins | Its own design | |
 
@@ -22,6 +22,14 @@ IDs it delivers and the tests that prove them. When a PR merges, link it in
 the PR column; PR 6 links one PR in each repo.
 
 ## Notes
+
+- **PR 1** proves the sandbox with test plugins run through an internal
+  runner; it adds no commands. PR 2 holds the `api-*` criteria because they're
+  written against `dh object <view>`.
+- **PR 2's `table`** renders in the plugin itself, with the PQ plan's
+  defaults and output, so PR 5 adds options without changing that output.
+  PR 5 moves the rendering into `dh` behind the `ctx` table helpers, shared
+  with `dh pq`.
 
 - **Engine:** `quickjs-emscripten-core` with
   `@jitl/quickjs-wasmfile-release-sync` (no asyncify), pinned. Embed the
@@ -47,7 +55,7 @@ the PR column; PR 6 links one PR in each repo.
   initial `exportedObjects`, then each message's, in arrival order.
 - **PR 6:** build the built-in `ui` module unchanged in deephaven-plugins
   `plugins/ui/src/js` into `dist/cli/` after the web build; then remove
-  `src/plugins/builtin/ui/` here. Its allowlist entries stay.
+  `src/plugins/builtin/ui/` here. Its adapters stay.
 - **`table` options candidates** (for its own design): rows (filter, sort,
   limit or viewport, distinct); columns (select, column limit, types,
   custom columns); schema only; formatting and time zone (default the
