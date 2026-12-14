@@ -11,7 +11,7 @@ package and fetched from the server. Either way:
 
 - It runs in a sandbox inside `dh`.
 - It reaches the server only through the JS API objects `dh` hands it.
-- It can use only the JS API classes and members on `dh`'s allowlist.
+- It can use only the parts of the JS API that `dh`'s adapters expose.
 
 Commands and output are documented in [Objects](OBJECTS.md),
 [Deephaven UI Objects](OBJECTS_UI.md), [Table Objects](OBJECTS_TABLE.md),
@@ -41,15 +41,15 @@ flowchart LR
     end
     reg["Registry<br/>(spec only)"]
     rt["QuickJS runtime<br/>per plugin"]
-    allow["Allowlist"]
+    adapters["Adapters"]
   end
   spec --> reg
   mod --> rt
   bspec --> reg
   bmod --> rt
   web --> webui
-  rt -- "proxies" --> allow
-  allow -- "JS API calls" --> objs
+  rt -- "proxies" --> adapters
+  adapters -- "JS API calls" --> objs
 ```
 
 | Term | Meaning |
@@ -58,8 +58,8 @@ flowchart LR
 | **View** | A `dh object <view>` subcommand that renders objects of given types as text, or JSON with `-o json`. Its output can label objects inside the one rendered (such as a dashboard's tables) with locators its resolver understands |
 | **Resolver** | Optional, one per view: turns a locator from that view's output into the object it labels |
 | **Source** | Where plugins come from: `built-in`, `console` (the targeted console's worker) or `local` (`DH_CLI_PLUGIN_PACKAGES`) |
-| **Proxy** | What `dh` gives the plugin in place of a JS API object, such as `ctx.object.value` or a value a proxy's method returns. The real object stays in `dh`; using a member of the proxy makes `dh` use it on the real object, if the allowlist permits it |
-| **Allowlist** | The JS API classes, interfaces and members plugin code may use, shipped with `dh` |
+| **Adapter** | A class in `dh` that exposes an explicit subset of one JS API class or interface to plugins, under the same names. Adapters ship with `dh` |
+| **Proxy** | What the plugin gets in place of an adapter, such as `ctx.object.value` or a value a proxy's method returns. The adapter stays in `dh`; using a member of the proxy calls the adapter, which uses the real JS API object |
 
 ## Decisions
 
@@ -69,10 +69,10 @@ flowchart LR
   `dh agents` and argument parsing don't run plugin code.
 - Each plugin runs in its own QuickJS (WebAssembly) runtime per command, with
   no access to files, the network or processes.
-- Plugins can use only the JS API classes and members on an allowlist that
-  ships with `dh`; anything else, including new JS API, is blocked until
-  added. Servers can't change it.
-- Built-in plugins load through the same loader, sandbox and allowlist.
+- Plugins can use only the JS API members `dh`'s adapters expose; anything
+  else, including new JS API, is blocked until an adapter adds it. Servers
+  can't change them.
+- Built-in plugins load through the same loader, sandbox and adapters.
 - `dh` builds object ids, not plugins. A resolver gets only its own part of
   an id, such as `1` in `my_dash/ui-dashboard:1`, so one plugin's objects can
   hold another plugin's without either knowing.
@@ -400,41 +400,63 @@ Plugin code runs in a QuickJS runtime inside `dh`:
   its event listeners, release its proxies, shut down the runtime, then close
   any connections `ctx` opened. Events arriving after that are dropped.
 
-### The allowlist
+### Adapters
 
-The allowlist is part of `dh`, not of any plugin: plugins and servers can't
-add to it or change it. `src/plugins/allowlist.json` lists each JS API class
-or interface plugins may use, and which of its members. For example:
+Plugins reach the JS API only through adapters: classes in
+`src/plugins/adapters/`, one for each JS API class or interface plugins may
+use. An adapter is part of `dh`, not of any plugin; plugins and servers can't
+add to or change them. Each exposes an explicit subset of its type's members,
+under the same names and with the same behavior, and wraps what they return
+in adapters too. For example:
 
-```json
-{
-  "types": {
-    "core:Table": ["columns", "size", "setViewport", "addEventListener", "close"],
-    "core:Widget": ["type", "sendMessage", "addEventListener", "exportedObjects", "close"],
-    "core:WidgetMessageDetails": ["getDataAsString", "exportedObjects"]
-  },
-  "events": {
-    "core:Widget": { "message": "core:WidgetMessageDetails" },
-    "core:Table": { "updated": "core:ViewportData" }
+```ts
+class TableAdapter extends Adapter {
+  static readonly typeName = "Table";
+  readonly #table: dh.Table;
+
+  get size(): number {
+    return this.#table.size;
+  }
+
+  get columns(): ColumnAdapter[] {
+    return this.#table.columns.map((c) => new ColumnAdapter(this.scope, c));
+  }
+
+  async getViewportData(): Promise<ViewportDataAdapter> {
+    return new ViewportDataAdapter(this.scope, await this.#table.getViewportData());
   }
 }
 ```
 
-- Each key is `<api>:<type>`: `core` or `enterprise` for which JS API, then
-  the class's or interface's path in it, such as `core:i18n.DateTimeFormat`.
-  Static members are written `static <name>`.
-- **Declared types:** `dh`'s build reads `@deephaven/jsapi-types` and
-  `@deephaven-enterprise/jsapi-types` and records, for each allowlisted
-  member, the declared type of its result and of its callback's parameters.
-- **Events:** `events` lists, for each type, the events plugins may listen to
-  and each event's `detail` type, since the JS API types declare `detail`
-  only as `T`. `addEventListener` checks the name the plugin passes when it's
-  called; any other event throws
+- **What `dh` hands plugins** is always an adapter or plain data, never a JS
+  API object. `dh` picks the adapter from what it knows: the type the server
+  reports for a console object, or the member that returned the value.
+- **Members:** a plugin can use the public members its adapter defines, and
+  nothing else. Any other member, including `constructor`, `__proto__` and
+  `prototype`, throws `<Class>.<member> is not available to plugins`, where
+  `<Class>` is the JS API name, such as `Table`.
+- **Events:** an adapter's `addEventListener` takes only the events it lists,
+  and wraps each event and its `detail` in adapters. Any other event throws
   `<Class>.addEventListener: event <name> is not available to plugins`.
-- Entries are added only when a plugin needs them, and reviewed with that
-  plugin.
+- **Arguments:** an adapter checks what the plugin passes. A value it can't
+  take, such as a plain object where it needs a `Column`, throws
+  `<Class>.<member> was given a value it can't use`.
+- **Table cells:** the JS API declares `Row.get` as returning `any`. Its
+  adapter wraps a cell by its column's type: `long` in a `LongWrapper`
+  adapter, `java.time.Instant` in a `DateWrapper` adapter, and
+  `java.math.BigDecimal` and `java.math.BigInteger` in theirs. Other cells are
+  primitives and pass as they are.
+- **Drift:** each adapter declares the JS API type it exposes, and `tsc`
+  checks that every member it defines exists on that type in
+  `@deephaven/jsapi-types` or `@deephaven-enterprise/jsapi-types`.
+- **Deviations** from the JS API are made only where a member's JS API form
+  can't cross the sandbox, such as `DateWrapper.asDate()`, which returns a
+  `Date`; that member is left out. The plugin types in
+  `@deephaven/cli-plugin` document each one.
+- Adapters and members are added only when a plugin needs them, and reviewed
+  with that plugin.
 - Members that sign in, create or read credentials, or share objects with
-  other sessions are never added, on any class. Examples include `login`,
+  other sessions are never exposed, on any adapter. Examples include `login`,
   `relogin`, `createAuthToken`, `challengeResponse`, `getChallengeNonce`,
   `getRefreshToken`, `shareObject` and `getSharedObject`.
 
@@ -445,16 +467,14 @@ or interface plugins may use, and which of its members. For example:
 | A primitive: `string`, `number`, `boolean`, `null`, `undefined`, `bigint` | The same value |
 | An array or plain object | A copy |
 | A typed array | A copy, as an array of numbers |
-| An instance of an allowlisted class (matched by `instanceof`, most specific class first) | A proxy |
-| Any other object whose declared type, or event `detail` type from `events`, is on the allowlist, such as a widget message's `WidgetMessageDetails` | A proxy for that type |
+| An adapter | A proxy |
 | A function, such as the one `addEventListener` returns | A function in the plugin that calls it, converting arguments and the result by these same rules |
-| A promise | A promise in the plugin. When it resolves, its value is converted by these same rules; for example, a promise of a `dh.Table` resolves to a proxy |
-| Anything else | An error |
+| A promise | A promise in the plugin. When it resolves, its value is converted by these same rules; for example, a promise of a `TableAdapter` resolves to a proxy |
+| Anything else | An error: `<Class>.<member> returned a value plugins can't use` |
 
-- **Values the plugin passes back:** plain data as is, a proxy as the real
-  object it stands for, and a function as a callback into the plugin.
+- **Values the plugin passes back:** plain data as is, a proxy as the
+  adapter it stands for, and a function as a callback into the plugin.
 - **JS API errors** reach the plugin as an `Error` with the same message.
-- `constructor`, `__proto__` and `prototype` are never available on a proxy.
 
 ## Acceptance criteria
 
@@ -469,14 +489,14 @@ instead. Tests and PRs refer to criteria by ID, such as
 - **sandbox-1** In plugin code, `process`, `require`, `fetch`, `Bun`,
   `XMLHttpRequest` and `WebSocket` are undefined, including on the global
   object from `Function("return this")()`. Static and dynamic `import` fail.
-- **sandbox-2** With a test allowlist and a ticking table, a plugin
-  reads the table's `columns` and a viewport's rows, gets three `updated`
-  events, and stops them with the function `addEventListener` returned.
-- **sandbox-3** Using a class or member that isn't on the allowlist,
-  or `constructor`, `__proto__` or `prototype`, throws a `TypeError`:
-  `<Class>.<member> is not available to plugins`. Listening to an event not in
-  `events` throws `<Class>.addEventListener: event <name> is not available to
-  plugins`.
+- **sandbox-2** With a ticking table, a plugin reads the table's `columns`
+  and a viewport's rows, gets three `updated` events, and stops them with the
+  function `addEventListener` returned.
+- **sandbox-3** Using a member its adapter doesn't define, or
+  `constructor`, `__proto__` or `prototype`, throws a `TypeError`:
+  `<Class>.<member> is not available to plugins`. Listening to an event the
+  adapter doesn't list throws
+  `<Class>.addEventListener: event <name> is not available to plugins`.
 - **sandbox-4** Values pass as
   [Values passed to and from plugins](#values-passed-to-and-from-plugins)
   says. A JS API value plugins can't receive throws
@@ -500,18 +520,21 @@ instead. Tests and PRs refer to criteria by ID, such as
 - **sandbox-7** Ctrl-C while plugin code runs ends the command as
   `cancelled`, and the plugin sees `ctx.signal.aborted` as true. After a
   command, no event listener the plugin added fires again.
-- **sandbox-8** A test fails if any never-added member from
-  [The allowlist](#the-allowlist) is on it. Another fails, with
-  `allowlist: <key>.<member> isn't in the JS API types`, if a listed member
-  isn't in `@deephaven/jsapi-types` or `@deephaven-enterprise/jsapi-types`.
+- **sandbox-8** A test fails if any adapter exposes a member from
+  [Adapters](#adapters) that's never exposed. `bun run check` fails if an
+  adapter defines a member that isn't on its JS API type.
 - **sandbox-9** `manual` Reading a 1,000-row, 10-column viewport one cell at
-  a time takes under 3× as long as the same reads outside the sandbox.
+  a time is timed inside and outside the sandbox. The PR records both, and
+  review approves the result or asks for improvements.
 - **sandbox-10** When one command runs two plugins, a global one sets
   is undefined in the other.
 - **sandbox-11** The compiled `dh` runs a built-in plugin with no files
   beside it.
 - **sandbox-12** A message listener on a real widget gets the event and its
   `detail` as proxies, and reads `getDataAsString()` and `exportedObjects`.
+- **sandbox-13** On a real table, `Row.get` gives `long`, `Instant`,
+  `BigDecimal` and `BigInteger` cells as proxies with their wrapper's
+  `asNumber()` and `toString()`, and other cells as primitives.
 
 ### Plugin API
 

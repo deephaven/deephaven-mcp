@@ -64,6 +64,10 @@ export const ERROR_CODES = {
     exit: 5,
     description: "Script execution failed",
   },
+  plugin_failed: {
+    exit: 6,
+    description: "A plugin's code failed",
+  },
 } as const;
 
 /** A key of {@link ERROR_CODES}. */
@@ -141,7 +145,7 @@ export function describe(reason: unknown): string {
 }
 
 /** The best text a thrown value carries: an Error's message, a string, or a GWT event's `detail`. */
-function messageOf(reason: unknown): string {
+export function messageOf(reason: unknown): string {
   if (reason instanceof Error) return reason.message;
   if (typeof reason === "string") return reason;
   // biome-ignore lint/suspicious/noExplicitAny: GWT event objects are untyped.
