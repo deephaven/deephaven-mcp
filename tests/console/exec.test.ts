@@ -983,6 +983,7 @@ test("exec: a reused console with no changes still emits its JSON result", async
         json: true,
         noPrompt: true,
         cli: new Command(),
+        given: [],
       },
       [],
       { code: "x = 1" },
