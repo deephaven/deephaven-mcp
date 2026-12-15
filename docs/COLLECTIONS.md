@@ -10,7 +10,7 @@ options to control filtering, ordering, item selection, fields, and JSON shape.
 | `--filter <expression>` | AIP-160-based filtering over documented scalar fields, with a string `:` extension. |
 | `--sort <fields>` | AIP-132-style field ordering, with an additional `asc` suffix. |
 | `--reverse` | Reverse the ordered result. |
-| `--preview <n\|all>` | Split up to N items between the first and last items; default 20 (10 from each end). |
+| `--preview <n\|all>` | Split up to N items between the first and last items; default 20 (10 from each end). `all` can produce very large output. |
 | `--limit <n>` | Return the first N items. |
 | `--tail <n>` | Return the last N items in their original order. |
 | `--viewport <start:end>` | Return a zero-based, end-exclusive Python-style slice. |
@@ -77,6 +77,23 @@ it returns the first `ceil(N/2)` and last `floor(N/2)` items.
 `--limit N` returns the first N items. `--tail N` returns the last N items in
 their original order. Both select from the filtered, sorted, and reversed
 result and keep that order. `--preview all` requests all items.
+
+> **Warning:** `--preview all`, `--viewport=:`, and large selection counts can
+> produce very large output and consume substantial resources. Even the default
+> preview can be large if individual items are large. Agent harnesses may
+> truncate, offload, or reject captured output; `is_complete` describes the
+> command's output, not what the harness delivered to the agent.
+
+For a complete JSON result without sending it all through an agent's captured
+output, redirect stdout to a file and inspect the file in pieces:
+
+```sh
+dh pq -o json --preview all --field-preview all > pqs.json
+```
+
+Check that the command succeeded before using the file. The file may contain
+sensitive data. Redirection does not eliminate memory, disk, or other resource
+limits.
 
 Preview, limit, tail, and viewport replace the default preview. They are
 exclusive; combining them is invalid.

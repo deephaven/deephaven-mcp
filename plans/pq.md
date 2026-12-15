@@ -101,7 +101,9 @@ headerless. Existing commands remain unchanged.
 - `--preview N` returns all items when at most N match; otherwise first
   `ceil(N/2)` and last `floor(N/2)`. The default preview returns first and
   last 10. Preview, limit, and tail accept `0` for no items; `--preview all`
-  requests all items.
+  requests all items without an item-count cap. Command help warns that
+  unrestricted or large selections can produce very large output and consume
+  substantial resources, and suggests redirecting output to a file.
 - Viewport uses Python-style slices: omitted endpoints mean start/end, negative
   indexes count from the end, and endpoints clip to the filtered, sorted result.
   An empty or reversed interval returns no items. `--viewport=:` selects all.
