@@ -77,9 +77,11 @@ Plugins add ways to look at objects, such as `dh object ui-dashboard` for
 `deephaven.ui` dashboards. Built-in plugins show tables and `deephaven.ui`
 objects; others come from your Deephaven server, so what `dh` can show matches
 the server it's connected to, and there's nothing to install in `dh` itself.
-See [Plugins](docs/PLUGINS.md) and
-[TypeScript Plugins](docs/PLUGINS_TS.md). Shell plugins, which run tools on
-the same machine, are coming.
+See [Plugins](docs/PLUGINS.md), [TypeScript Plugins](docs/PLUGINS_TS.md) and
+[Shell Plugins](docs/PLUGINS_SHELL.md).
+
+Shell plugins add commands that run tools on the same machine, such as
+`dh ctl intraday truncate` for `dhctl` on a Deephaven Enterprise node.
 
 ## Auto-update
 
