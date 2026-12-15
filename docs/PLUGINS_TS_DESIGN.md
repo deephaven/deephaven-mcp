@@ -241,6 +241,10 @@ interface ObjectContext {
   it rather than building ids themselves.
 - **`viewNames(type)`** lists the views for a type, so a view can label
   objects the way `dh object` lists them.
+- **Tables:** rules every table display must follow, such as the limits and
+  output in [Table Objects](OBJECTS_TABLE.md), are enforced by `dh`, not by
+  each plugin. `ctx` will provide helpers that a view passes a table proxy
+  to, coming with `table`'s row and column options.
 
 ### View rules
 
@@ -443,9 +447,10 @@ class TableAdapter extends Adapter {
   `<Class>.<member> was given a value it can't use`.
 - **Table cells:** the JS API declares `Row.get` as returning `any`. Its
   adapter wraps a cell by its column's type: `long` in a `LongWrapper`
-  adapter, `java.time.Instant` in a `DateWrapper` adapter, and
-  `java.math.BigDecimal` and `java.math.BigInteger` in theirs. Other cells are
-  primitives and pass as they are.
+  adapter, `java.time.Instant` and `java.time.ZonedDateTime` in a
+  `DateWrapper` adapter, and `java.time.LocalDate`, `java.time.LocalTime`,
+  `java.math.BigDecimal` and `java.math.BigInteger` in theirs. Primitive cells
+  pass as they are; any other object cell is passed as its text.
 - **Drift:** each adapter declares the JS API type it exposes, and `tsc`
   checks that every member it defines exists on that type in
   `@deephaven/jsapi-types` or `@deephaven-enterprise/jsapi-types`.

@@ -25,6 +25,8 @@ export interface Context {
   noPrompt: boolean;
   /** The whole command tree, for help and `dh agents`. */
   cli: Command;
+  /** The command's own options set on the command line, by key. */
+  given: string[];
 }
 
 /** A command's result: what to print for people, and the `-o json` value. */
@@ -55,13 +57,17 @@ export interface CommandSpec<Opts = Record<string, never>> {
   name: string;
   /** One line, shown in help and `dh agents`. */
   description: string;
+  /** Longer text shown after `--help`'s options. */
+  help?: string;
   args?: ArgSpec[];
   /** The command's own flags; global ones come from {@link GLOBAL_OPTIONS}. */
   options?: Option[];
-  /** `args` in declared order; `opts` are the parsed `options`. */
+  /** `args` in declared order; `opts` are the parsed `options` and its parents'. */
   run(ctx: Context, args: (string | undefined)[], opts: Opts): Promise<Output>;
   /** Subcommands; they inherit the global flags. */
   commands?: CommandSpec<never>[];
+  /** The error for an unknown subcommand, in place of the generic one. */
+  unknownCommand?(name: string): DhError;
 }
 
 /** Only checks the shape; `opts` is typed as `Opts`. */
@@ -113,6 +119,9 @@ function contextFromFlags(cmd: Command, lifecycle: CommandLifecycle): Context {
     profileFlag: g.profile,
     noPrompt,
     cli,
+    given: cmd.options
+      .map((o) => o.attributeName())
+      .filter((key) => cmd.getOptionValueSource(key) === "cli"),
   };
 }
 
@@ -123,6 +132,7 @@ export function registerCommand(
   lifecycle: CommandLifecycle,
 ): Command {
   cmd.description(spec.description);
+  if (spec.help) cmd.addHelpText("after", `\n${spec.help}`);
   for (const a of spec.args ?? []) cmd.argument(a.name, a.description);
   for (const o of spec.options ?? []) cmd.addOption(o);
   // Checked below, so a typo'd subcommand and an extra argument read the same.
@@ -131,6 +141,9 @@ export function registerCommand(
     const self = params.at(-1) as Command;
     const extra = self.args[spec.args?.length ?? 0];
     if (extra !== undefined) {
+      if (spec.unknownCommand && spec.commands?.length) {
+        throw spec.unknownCommand(extra);
+      }
       throw commandUsageError(
         `Unknown command or extra argument "${extra}"`,
         commandPath(self),
@@ -139,7 +152,8 @@ export function registerCommand(
     const out = await spec.run(
       contextFromFlags(self, lifecycle),
       self.processedArgs as (string | undefined)[],
-      self.opts() as never,
+      // With its parents' options, such as `dh object`'s `--console`.
+      self.optsWithGlobals() as never,
     );
     result(() => out.human, out.json, out.empty);
     if (out.error) throw out.error;

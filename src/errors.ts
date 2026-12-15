@@ -17,6 +17,14 @@ export const ERROR_CODES = {
     exit: 2,
     description: "No published build on that channel",
   },
+  not_found: {
+    exit: 2,
+    description: "No such object, or a plugin reported something missing",
+  },
+  conflict: {
+    exit: 2,
+    description: "A plugin reported a conflicting state",
+  },
   cancelled: { exit: 3, description: "Cancelled by the user" },
   auth_required: { exit: 4, description: "No profile" },
   auth_failed: {
@@ -38,6 +46,10 @@ export const ERROR_CODES = {
   key_upload_failed: {
     exit: 4,
     description: "Uploading this computer's key to DHE failed",
+  },
+  permission_denied: {
+    exit: 4,
+    description: "A plugin reported that you aren't allowed",
   },
   migration_failed: {
     exit: 4,
