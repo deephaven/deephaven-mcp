@@ -54,10 +54,10 @@ test.each(["exec", "console exec"])(
         "json",
       ],
       {
-        DH_CONFIG_DIR: dir,
-        DH_AUTO_UPDATE: "off",
-        DH_PROFILE: undefined,
-        DH_SERVER: undefined,
+        DH_CLI_CONFIG_DIR: dir,
+        DH_CLI_AUTO_UPDATE: "off",
+        DH_CLI_PROFILE: undefined,
+        DH_CLI_SERVER: undefined,
       },
     );
     expect(result.code).toBe(2);
@@ -623,8 +623,8 @@ test.each(["connection", "running", "languages", "start"])(
   "exec: opening times out during %s without running the script",
   async (stage) => {
     const store = new Store(join(await tempDir("dh-exec-timeout-"), "cli"));
-    const previousTimeout = process.env.DH_TIMEOUT;
-    process.env.DH_TIMEOUT = "0.05";
+    const previousTimeout = process.env.DH_CLI_TIMEOUT;
+    process.env.DH_CLI_TIMEOUT = "0.05";
     const gate = Promise.withResolvers<void>();
     const reached = Promise.withResolvers<void>();
     const closed = Promise.withResolvers<void>();
@@ -690,16 +690,16 @@ test.each(["connection", "running", "languages", "start"])(
     } finally {
       gate.resolve();
       login.mockRestore();
-      if (previousTimeout === undefined) delete process.env.DH_TIMEOUT;
-      else process.env.DH_TIMEOUT = previousTimeout;
+      if (previousTimeout === undefined) delete process.env.DH_CLI_TIMEOUT;
+      else process.env.DH_CLI_TIMEOUT = previousTimeout;
     }
   },
 );
 
 test("exec: a late session cleanup failure is reported after timeout", async () => {
   const store = new Store(join(await tempDir("dh-exec-timeout-close-"), "cli"));
-  const previousTimeout = process.env.DH_TIMEOUT;
-  process.env.DH_TIMEOUT = "0.05";
+  const previousTimeout = process.env.DH_CLI_TIMEOUT;
+  process.env.DH_CLI_TIMEOUT = "0.05";
   const gate = Promise.withResolvers<void>();
   const started = Promise.withResolvers<void>();
   const warned = Promise.withResolvers<void>();
@@ -748,8 +748,8 @@ test("exec: a late session cleanup failure is reported after timeout", async () 
     gate.resolve();
     note.mockRestore();
     login.mockRestore();
-    if (previousTimeout === undefined) delete process.env.DH_TIMEOUT;
-    else process.env.DH_TIMEOUT = previousTimeout;
+    if (previousTimeout === undefined) delete process.env.DH_CLI_TIMEOUT;
+    else process.env.DH_CLI_TIMEOUT = previousTimeout;
   }
 });
 
@@ -759,8 +759,8 @@ test.each(["worker", "start"])(
     const store = new Store(
       join(await tempDir("dh-exec-enterprise-timeout-"), "cli"),
     );
-    const previousTimeout = process.env.DH_TIMEOUT;
-    process.env.DH_TIMEOUT = "0.05";
+    const previousTimeout = process.env.DH_CLI_TIMEOUT;
+    process.env.DH_CLI_TIMEOUT = "0.05";
     const gate = Promise.withResolvers<void>();
     const reached = Promise.withResolvers<void>();
     const closed = Promise.withResolvers<void>();
@@ -835,8 +835,8 @@ test.each(["worker", "start"])(
       gate.resolve();
       connect.mockRestore();
       login.mockRestore();
-      if (previousTimeout === undefined) delete process.env.DH_TIMEOUT;
-      else process.env.DH_TIMEOUT = previousTimeout;
+      if (previousTimeout === undefined) delete process.env.DH_CLI_TIMEOUT;
+      else process.env.DH_CLI_TIMEOUT = previousTimeout;
     }
   },
 );
@@ -913,10 +913,10 @@ test.each([
   },
 );
 
-test("exec: DH_TIMEOUT does not limit script runtime", async () => {
+test("exec: DH_CLI_TIMEOUT does not limit script runtime", async () => {
   const store = new Store(join(await tempDir("dh-exec-runtime-"), "cli"));
-  const previousTimeout = process.env.DH_TIMEOUT;
-  process.env.DH_TIMEOUT = "0.02";
+  const previousTimeout = process.env.DH_CLI_TIMEOUT;
+  process.env.DH_CLI_TIMEOUT = "0.02";
   const ideSession = {
     close: mock(() => {}),
     runCode: mock(async () => {
@@ -947,8 +947,8 @@ test("exec: DH_TIMEOUT does not limit script runtime", async () => {
     expect(ideSession.close).toHaveBeenCalledTimes(1);
   } finally {
     login.mockRestore();
-    if (previousTimeout === undefined) delete process.env.DH_TIMEOUT;
-    else process.env.DH_TIMEOUT = previousTimeout;
+    if (previousTimeout === undefined) delete process.env.DH_CLI_TIMEOUT;
+    else process.env.DH_CLI_TIMEOUT = previousTimeout;
   }
 });
 

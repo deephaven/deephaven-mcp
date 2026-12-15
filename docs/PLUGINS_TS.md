@@ -29,7 +29,7 @@ or locator, are documented in [Objects](OBJECTS.md#errors).
 | 2 | `not_found` | A plugin reported something missing | — |
 | 2 | `conflict` | A plugin reported a conflicting state | — |
 | 4 | `permission_denied` | A plugin reported that you aren't allowed | — |
-| 6 | `plugin_failed` | The plugin's code failed; the message is the plugin's | Rerun with `DH_DEBUG=1` for its stack |
+| 6 | `plugin_failed` | The plugin's code failed; the message is the plugin's | Rerun with `DH_CLI_DEBUG=1` for its stack |
 
 A plugin that reaches for something it isn't allowed fails with
 `plugin_failed` and a message naming it, for example
@@ -39,5 +39,5 @@ A plugin that reaches for something it isn't allowed fails with
 
 | Variable | Effect |
 | --- | --- |
-| `DH_PLUGIN_PACKAGES` | Local plugin package directories, separated by `:` (`;` on Windows), used instead of the worker's same-named packages; for plugin authors |
-| `DH_DEBUG=1` | Show plugin stacks |
+| `DH_CLI_PLUGIN_PACKAGES` | Local plugin package directories, separated by `:` (`;` on Windows), used instead of the worker's same-named packages; for plugin authors |
+| `DH_CLI_DEBUG=1` | Show plugin stacks |

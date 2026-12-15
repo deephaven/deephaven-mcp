@@ -107,7 +107,7 @@ export const login = defineCommand<LoginOptions>({
       state = await ctx.store.read();
     }
 
-    // An explicit server outranks DH_PROFILE, but not --profile.
+    // An explicit server outranks DH_CLI_PROFILE, but not --profile.
     const profile = ctx.profileFlag ?? (serverArg ? undefined : ctx.profile);
     const target = await askLoginTarget(
       ctx.ui,

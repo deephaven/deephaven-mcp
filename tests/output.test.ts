@@ -34,7 +34,7 @@ async function runOutput(format: string, operation: string) {
   return { stdout, stderr, code };
 }
 
-test("DH_DEBUG=0 suppresses diagnostics; DH_DEBUG=1 shows them", async () => {
+test("DH_CLI_DEBUG=0 suppresses diagnostics; DH_CLI_DEBUG=1 shows them", async () => {
   const script = `
     import { debug, reportError } from ${JSON.stringify(outputUrl)};
     const error = new Error("test failure");
@@ -47,7 +47,7 @@ test("DH_DEBUG=0 suppresses diagnostics; DH_DEBUG=1 shows them", async () => {
     ["1", true],
   ] as const) {
     const result = await run([process.execPath, "-e", script], {
-      DH_DEBUG: value,
+      DH_CLI_DEBUG: value,
     });
     expect(result.code).toBe(0);
     expect(result.stderr.includes("test stack marker")).toBe(enabled);

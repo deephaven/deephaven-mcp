@@ -1,5 +1,5 @@
 # Installs the Deephaven CLI: irm https://github.com/deephaven/deephaven-mcp/releases/download/cli-channel-release/install.ps1 | iex
-# On another release channel: $env:DH_CHANNEL = 'rc'; irm ... | iex
+# On another release channel: $env:DH_CLI_CHANNEL = 'rc'; irm ... | iex
 # Wrapped in a script block so `iex` doesn't leak variables or exit the caller's shell.
 & {
   $ErrorActionPreference = 'Stop'
@@ -40,9 +40,9 @@
     throw "Too many redirects fetching $uri"
   }
 
-  $repoUrl = if ($env:DH_INSTALL_REPO_URL) { $env:DH_INSTALL_REPO_URL } else { 'https://github.com/deephaven/deephaven-mcp' }
+  $repoUrl = if ($env:DH_CLI_INSTALL_REPO_URL) { $env:DH_CLI_INSTALL_REPO_URL } else { 'https://github.com/deephaven/deephaven-mcp' }
   Assert-Trusted $repoUrl
-  $channel = if ($env:DH_CHANNEL) { $env:DH_CHANNEL } else { 'release' }
+  $channel = if ($env:DH_CLI_CHANNEL) { $env:DH_CLI_CHANNEL } else { 'release' }
   # Same rules as src/channel.ts; -cmatch is case-sensitive, and \z because $ also matches before a final newline.
   # dev is reserved for builds run from source.
   if ($channel -ceq 'dev') { throw 'Channel dev is reserved for builds run from source' }
@@ -50,15 +50,15 @@
     throw "Invalid channel ""$channel"": use lowercase letters, digits and hyphens, starting with a letter, at most 40 characters"
   }
   # Must be user-writable, or auto-update can't replace the binary.
-  $dir = if ($env:DH_INSTALL_DIR) { $env:DH_INSTALL_DIR } else { Join-Path $env:LOCALAPPDATA "Programs\$bin" }
+  $dir = if ($env:DH_CLI_INSTALL_DIR) { $env:DH_CLI_INSTALL_DIR } else { Join-Path $env:LOCALAPPDATA "Programs\$bin" }
   # Absolute against PowerShell's location (not .NET's cwd), since it's persisted in PATH.
   $dir = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($dir)
   # x64 also runs on Windows on ARM under emulation.
   $target = 'windows-x64'
 
-  # DH_INSTALL_VERSION accepts 3.1.1, v3.1.1 or cli-v3.1.1; otherwise the channel release's manifest.
-  $manifestUrl = if ($env:DH_INSTALL_VERSION) {
-    "$repoUrl/releases/download/cli-v$($env:DH_INSTALL_VERSION -replace '^(cli-)?v', '')/manifest.json"
+  # DH_CLI_INSTALL_VERSION accepts 3.1.1, v3.1.1 or cli-v3.1.1; otherwise the channel release's manifest.
+  $manifestUrl = if ($env:DH_CLI_INSTALL_VERSION) {
+    "$repoUrl/releases/download/cli-v$($env:DH_CLI_INSTALL_VERSION -replace '^(cli-)?v', '')/manifest.json"
   } else {
     "$repoUrl/releases/download/cli-channel-$channel/manifest.json"
   }
@@ -74,7 +74,7 @@
       # .NET method errors arrive wrapped; find the WebException for its status.
       $e = $_.Exception
       while ($e -and -not ($e -is [Net.WebException])) { $e = $e.InnerException }
-      if (-not $env:DH_INSTALL_VERSION -and $e -and $e.Response -and [int]$e.Response.StatusCode -eq 404) {
+      if (-not $env:DH_CLI_INSTALL_VERSION -and $e -and $e.Response -and [int]$e.Response.StatusCode -eq 404) {
         throw "${bin}: no channel $channel at $repoUrl"
       }
       throw
@@ -125,14 +125,14 @@
     $entries = $(if ($expandable) { [Environment]::ExpandEnvironmentVariables($userPath) } else { $userPath }) -split ';'
     if ($entries -notcontains $dir) {
       # ';' would split into bogus entries and '%' would expand in a REG_EXPAND_SZ value.
-      if ($env:DH_INSTALL_NO_MODIFY_PATH -or $dir -match '[;%]') {
+      if ($env:DH_CLI_INSTALL_NO_MODIFY_PATH -or $dir -match '[;%]') {
         Write-Host "Add $dir to your PATH to run $bin."
       } else {
         $newPath = (@($userPath, $dir) | Where-Object { $_ }) -join ';'
         $envKey.SetValue('Path', $newPath, $kind)
         # Changing any user variable this way broadcasts WM_SETTINGCHANGE, so new terminals see the PATH.
-        [Environment]::SetEnvironmentVariable('DH_INSTALL_PATH_CHANGED', '1', 'User')
-        [Environment]::SetEnvironmentVariable('DH_INSTALL_PATH_CHANGED', $null, 'User')
+        [Environment]::SetEnvironmentVariable('DH_CLI_INSTALL_PATH_CHANGED', '1', 'User')
+        [Environment]::SetEnvironmentVariable('DH_CLI_INSTALL_PATH_CHANGED', $null, 'User')
         $env:Path = "$env:Path;$dir"
         Write-Host "Added $dir to your user PATH; other open terminals need a restart."
       }

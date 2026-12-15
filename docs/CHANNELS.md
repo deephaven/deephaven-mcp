@@ -38,34 +38,34 @@ can't be checked shows `?`, with a note naming it. The command still succeeds.
 anything, so a misspelled or unpublished channel, or a failed download, leaves
 the install as it was. `dh channel use release`
 switches back to the default. Both commands read each channel's own release;
-`DH_UPDATE_URL` redirects only auto-update.
+`DH_CLI_UPDATE_URL` redirects only auto-update.
 
 ## Installing on a channel
 
-Set `DH_CHANNEL` when installing to follow that channel: the install script
+Set `DH_CLI_CHANNEL` when installing to follow that channel: the install script
 installs the channel's current build and saves the channel in `dh.meta`, a
 small file next to the executable (`dh.exe.meta` on Windows), so every later
-update comes from it. Without `DH_CHANNEL`, the install follows
+update comes from it. Without `DH_CLI_CHANNEL`, the install follows
 `release`.
 
 ```sh
-curl -fsSL https://github.com/deephaven/deephaven-mcp/releases/download/cli-channel-release/install.sh | DH_CHANNEL=rc sh
+curl -fsSL https://github.com/deephaven/deephaven-mcp/releases/download/cli-channel-release/install.sh | DH_CLI_CHANNEL=rc sh
 ```
 
 ```powershell
-$env:DH_CHANNEL = 'rc'; irm https://github.com/deephaven/deephaven-mcp/releases/download/cli-channel-release/install.ps1 | iex
+$env:DH_CLI_CHANNEL = 'rc'; irm https://github.com/deephaven/deephaven-mcp/releases/download/cli-channel-release/install.ps1 | iex
 ```
 
 > [!NOTE]
-> Only the install scripts read `DH_CHANNEL`: setting it before a `dh` command
+> Only the install scripts read `DH_CLI_CHANNEL`: setting it before a `dh` command
 > changes nothing. To switch an installed `dh`, use `dh channel use`.
 
 To try a channel side by side, install a second copy with its own
-`DH_INSTALL_DIR`. Each copy follows its own channel and keeps its own profiles.
+`DH_CLI_INSTALL_DIR`. Each copy follows its own channel and keeps its own profiles.
 
 To install a specific version instead (`3.1.1`, `v3.1.1` or `cli-v3.1.1`,
-pre-releases included), set `DH_INSTALL_VERSION`. To stay on it, also set
-`DH_AUTO_UPDATE=off`; otherwise the next `dh` command updates to the channel's
+pre-releases included), set `DH_CLI_INSTALL_VERSION`. To stay on it, also set
+`DH_CLI_AUTO_UPDATE=off`; otherwise the next `dh` command updates to the channel's
 build.
 
 ## JSON output
@@ -90,7 +90,7 @@ In `dh channel use`, `from` equals `to` when the install was already current.
 - `dh` installs its channel's build whenever the version differs, even if it is
   lower, so switching channels can move to an older version.
 - If the running build is from another channel than the one followed, for
-  example after installing a pinned version or testing with `DH_UPDATE_URL`, `dh channel` says
+  example after installing a pinned version or testing with `DH_CLI_UPDATE_URL`, `dh channel` says
   so and how to fix it:
 
   ```
@@ -102,7 +102,7 @@ In `dh channel use`, `from` equals `to` when the install was already current.
 
 - `dh channel use` always installs the channel's current build if the version
   differs, even when the install already follows that channel, so it also works
-  as a manual update while `DH_AUTO_UPDATE=off`.
+  as a manual update while `DH_CLI_AUTO_UPDATE=off`.
 - Builds on channels other than `release` show a `Channel:` line in `dh --help`
   and keep profiles in their own folder (`~/.deephaven/cli-rc`, …; see
   [Where profiles are stored](AUTH.md#where-profiles-are-stored)). Each starts

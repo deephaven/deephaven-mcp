@@ -17,7 +17,7 @@ const COMMANDS = [
   ["exec", "-c", "print('ok')"],
 ];
 
-// DH_PROFILE is resolved by authentication's own precedence; commands must
+// DH_CLI_PROFILE is resolved by authentication's own precedence; commands must
 // forward only an explicit --profile so cached console targets can win.
 test.each(
   COMMANDS.flatMap(
@@ -32,11 +32,11 @@ test.each(
       ] as const,
   ),
 )(
-  "%s authenticates with the --profile flag, not DH_PROFILE",
+  "%s authenticates with the --profile flag, not DH_CLI_PROFILE",
   async (_label, argv, expected) => {
-    const { DH_PROFILE, DH_CONFIG_DIR } = process.env;
-    process.env.DH_PROFILE = "from-env";
-    process.env.DH_CONFIG_DIR = await tempDir("dh-console-commands-");
+    const { DH_CLI_PROFILE, DH_CLI_CONFIG_DIR } = process.env;
+    process.env.DH_CLI_PROFILE = "from-env";
+    process.env.DH_CLI_CONFIG_DIR = await tempDir("dh-console-commands-");
     const stop = new Error("stop at authentication");
     const requireAuth = spyOn(auth, "requireAuth").mockRejectedValue(stop);
     try {
@@ -48,8 +48,8 @@ test.each(
       expect(requireAuth.mock.calls[0]?.[0]).toBe(expected);
     } finally {
       requireAuth.mockRestore();
-      restoreEnv("DH_PROFILE", DH_PROFILE);
-      restoreEnv("DH_CONFIG_DIR", DH_CONFIG_DIR);
+      restoreEnv("DH_CLI_PROFILE", DH_CLI_PROFILE);
+      restoreEnv("DH_CLI_CONFIG_DIR", DH_CLI_CONFIG_DIR);
     }
   },
 );

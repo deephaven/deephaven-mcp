@@ -207,7 +207,7 @@ test("saveProfile: saving a new key drops its pending record; sign-ins skip pend
 
 test("store: the config directory is found on first use, not on construction", () => {
   // Every variable configDir() reads, on any platform.
-  const names = ["HOME", "USERPROFILE", "APPDATA", "DH_CONFIG_DIR"];
+  const names = ["HOME", "USERPROFILE", "APPDATA", "DH_CLI_CONFIG_DIR"];
   const saved = Object.fromEntries(names.map((k) => [k, process.env[k]]));
   try {
     for (const k of names) delete process.env[k];
@@ -221,8 +221,8 @@ test("store: the config directory is found on first use, not on construction", (
   }
 });
 
-test("[channels-cli-3] configDir: one folder per build channel; DH_CONFIG_DIR wins", () => {
-  const names = ["HOME", "USERPROFILE", "APPDATA", "DH_CONFIG_DIR"];
+test("[channels-cli-3] configDir: one folder per build channel; DH_CLI_CONFIG_DIR wins", () => {
+  const names = ["HOME", "USERPROFILE", "APPDATA", "DH_CLI_CONFIG_DIR"];
   const saved = Object.fromEntries(names.map((k) => [k, process.env[k]]));
   try {
     for (const k of names) delete process.env[k];
@@ -240,7 +240,7 @@ test("[channels-cli-3] configDir: one folder per build channel; DH_CONFIG_DIR wi
         join("C:", "AppData", "Deephaven", "cli-rc"),
       );
     }
-    process.env.DH_CONFIG_DIR = join(home, "custom");
+    process.env.DH_CLI_CONFIG_DIR = join(home, "custom");
     expect(configDir("rc")).toBe(join(home, "custom"));
   } finally {
     for (const [k, v] of Object.entries(saved)) {

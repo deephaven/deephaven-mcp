@@ -228,9 +228,9 @@ export async function withTimeout<T>(
   }
 }
 
-/** How long one server call may take: `$DH_TIMEOUT` seconds, default 30. */
+/** How long one server call may take: `$DH_CLI_TIMEOUT` seconds, default 30. */
 export function timeoutMs(): number {
-  const raw = Number(process.env.DH_TIMEOUT);
+  const raw = Number(process.env.DH_CLI_TIMEOUT);
   return (Number.isFinite(raw) && raw > 0 ? raw : 30) * 1000;
 }
 

@@ -90,7 +90,7 @@ export async function build(
       "build",
       "--compile",
       // Otherwise the binary loads .env/bunfig.toml from the CWD: a repo dh runs in
-      // could set DH_UPDATE_URL or preload its own code.
+      // could set DH_CLI_UPDATE_URL or preload its own code.
       "--no-compile-autoload-dotenv",
       "--no-compile-autoload-bunfig",
       `--compile-exec-argv=${RUNTIME_FLAGS.join(" ")}`,

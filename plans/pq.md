@@ -18,7 +18,7 @@ Manage Enterprise persistent queries and execute code on them.
 | `dh pq exec -c [code] [--pq <pq>]` | Run inline code or code from stdin. |
 
 `<pq>` is an exact name or decimal serial on the server selected by `--profile`,
-then `DH_PROFILE`, then the default profile. Digits select a serial; prefix
+then `DH_CLI_PROFILE`, then the default profile. Digits select a serial; prefix
 `name:` to select a numeric name or one starting with `name:` (e.g.
 `name:name:12345` selects `name:12345`). This also applies to `--pq`.
 Multiple name matches require a serial. Normalize serial leading zeros; reject

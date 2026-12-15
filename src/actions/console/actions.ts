@@ -93,8 +93,8 @@ async function authEnvironmentForIdentity(
   disconnectServer(session);
   throw new DhError(
     "usage",
-    "The current DH_SERVER identity does not match this console",
-    `Set DH_SERVER and matching credentials for ${identity.server}, or use a saved profile.`,
+    "The current DH_CLI_SERVER identity does not match this console",
+    `Set DH_CLI_SERVER and matching credentials for ${identity.server}, or use a saved profile.`,
   );
 }
 

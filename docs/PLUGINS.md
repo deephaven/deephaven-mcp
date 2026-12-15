@@ -67,7 +67,7 @@ in:
 ```
 
 - **Sources:** `built-in` plugins ship with `dh`; `console` plugins come from
-  the current console's worker; `local` ones from `DH_PLUGIN_PACKAGES`.
+  the current console's worker; `local` ones from `DH_CLI_PLUGIN_PACKAGES`.
 - **Unusable packages** stay listed, with the reason below the table, and add
   nothing:
   - **`unsupported`:** it needs a different `dh` version.
