@@ -1,8 +1,15 @@
 import { createHash } from "node:crypto";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
+import { bundleModule, loadDefinition } from "@deephaven/cli-plugin/build";
+import { viewSpecs } from "@deephaven/cli-plugin/spec";
 import pkg from "../package.json" with { type: "json" };
 import { DEV_CHANNEL } from "../src/channel.ts";
+import {
+  type BakedPlugin,
+  BUILTIN_NAMES,
+  builtinEntry,
+} from "../src/plugins/builtins.ts";
 import { type Manifest, PLATFORM } from "../src/updater.ts";
 
 const ROOT = resolve(import.meta.dir, "..");
@@ -68,6 +75,20 @@ export interface BuildOptions {
   baseUrl?: string;
 }
 
+/** Each built-in plugin's views and module, checked and bundled. */
+export async function bakePlugins(): Promise<BakedPlugin[]> {
+  return await Promise.all(
+    BUILTIN_NAMES.map(async (name) => {
+      const entry = builtinEntry(name);
+      return {
+        name,
+        views: viewSpecs(await loadDefinition(entry)),
+        module: await bundleModule(entry),
+      };
+    }),
+  );
+}
+
 /** Compiles the CLI into `outDir` with a `manifest.json` and `SHA256SUMS`. */
 export async function build(
   outDir: string,
@@ -81,6 +102,7 @@ export async function build(
 ): Promise<void> {
   await mkdir(outDir, { recursive: true });
   const manifest: Manifest = { version, binaries: {} };
+  const plugins = JSON.stringify(JSON.stringify(await bakePlugins()));
   let sums = "";
   for (const target of targets) {
     const name = binaryName(target);
@@ -103,6 +125,8 @@ export async function build(
       `DH_BUILD_REPOSITORY=${JSON.stringify(repository)}`,
       "--define",
       `DH_BUILD_CHANNEL=${JSON.stringify(channel)}`,
+      "--define",
+      `DH_BUILD_PLUGINS=${plugins}`,
       "--outfile",
       output,
       join(ROOT, "src/main.ts"),

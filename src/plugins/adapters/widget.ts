@@ -51,6 +51,11 @@ export class WidgetAdapter extends Adapter {
   close(): void {
     this.#widget.close();
   }
+
+  /** The widget behind `value`, if it's a widget adapter. */
+  static unwrap(value: unknown): dh.Widget | undefined {
+    return value instanceof WidgetAdapter ? value.#widget : undefined;
+  }
 }
 
 export class WidgetMessageDetailsAdapter extends Adapter {
@@ -90,6 +95,13 @@ export class WidgetExportedObjectAdapter extends Adapter {
 
   get type(): string | null {
     return this.#object.type ?? null;
+  }
+
+  /** The exported object behind `value`, if it's one's adapter. */
+  static unwrap(value: unknown): dh.WidgetExportedObject | undefined {
+    return value instanceof WidgetExportedObjectAdapter
+      ? value.#object
+      : undefined;
   }
 }
 
