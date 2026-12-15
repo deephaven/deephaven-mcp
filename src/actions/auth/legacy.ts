@@ -1,3 +1,4 @@
+import type { Dirent } from "node:fs";
 import { readdir, readFile, stat } from "node:fs/promises";
 import { dirname, join } from "node:path";
 import { DhError, isErrno, reasonOf } from "../../errors.ts";
@@ -103,6 +104,32 @@ function fileRef(value: unknown): string | undefined {
   return undefined;
 }
 
+/** `text`, read from `path`, parsed as JSON5, like every legacy config file. */
+function parseJson5(text: string, path: string): Json {
+  try {
+    return Bun.JSON5.parse(text);
+  } catch (e) {
+    throw new DhError(
+      "usage",
+      `${path} is not valid JSON5`,
+      undefined,
+      reasonOf(e),
+    );
+  }
+}
+
+/** The JSON5 file at `path`, parsed; undefined if it's missing. */
+async function readJson5(path: string): Promise<Json | undefined> {
+  let text: string;
+  try {
+    text = await readFile(path, "utf8");
+  } catch (e) {
+    if (isErrno(e, "ENOENT")) return undefined;
+    throw e;
+  }
+  return parseJson5(text, path);
+}
+
 // --- v1: one JSON5 file -----------------------------------------------------
 
 /** A plan for an auth type `dh` can't migrate, so the entry fails instead of signing in some other way. */
@@ -183,17 +210,7 @@ function v1Enterprise(name: string, cfg: Json): LegacyItem {
 
 /** Parses a v1 config (one JSON5 file, read from `path`) into the entries to migrate. */
 export function parseV1(text: string, path: string): LegacyConfig {
-  let cfg: Json;
-  try {
-    cfg = Bun.JSON5.parse(text);
-  } catch (e) {
-    throw new DhError(
-      "usage",
-      `${path} is not valid JSON5`,
-      undefined,
-      reasonOf(e),
-    );
-  }
+  const cfg = parseJson5(text, path);
   const items = [
     ...Object.entries(cfg?.community?.sessions ?? {}).map(([n, c]) =>
       v1Community(n, c),
@@ -213,17 +230,21 @@ export function parseV1(text: string, path: string): LegacyConfig {
 
 // --- v2: a directory tree ----------------------------------------------------
 
-/** Every `*.json` file in `dir`, parsed, with its path; a missing `dir` is empty. */
+/** Every `*.json` file in `dir`, parsed as JSON5, with its path; a missing `dir` is empty. */
 async function readJsonFiles(dir: string): Promise<[string, Json][]> {
-  const out: [string, Json][] = [];
+  let entries: Dirent[];
   try {
-    for (const entry of await readdir(dir, { withFileTypes: true })) {
-      if (!entry.isFile() || !entry.name.endsWith(".json")) continue;
-      const file = join(dir, entry.name);
-      out.push([file, JSON.parse(await readFile(file, "utf8"))]);
-    }
+    entries = await readdir(dir, { withFileTypes: true });
   } catch (e) {
-    if (!isErrno(e, "ENOENT")) throw e;
+    if (isErrno(e, "ENOENT")) return [];
+    throw e;
+  }
+  const out: [string, Json][] = [];
+  for (const entry of entries) {
+    if (!entry.isFile() || !entry.name.endsWith(".json")) continue;
+    const file = join(dir, entry.name);
+    const cfg = await readJson5(file);
+    if (cfg !== undefined) out.push([file, cfg]);
   }
   return out.sort(([a], [b]) => a.localeCompare(b));
 }
@@ -316,10 +337,8 @@ export async function parseV2(configDir: string): Promise<LegacyConfig> {
     ...sessions.map(([f, c]) => v2Community(f, c)),
     ...systems.map(([f, c]) => v2Enterprise(f, c)),
   ];
-  const settings = await readFile(
-    join(configDir, "community", "settings.json"),
-    "utf8",
-  ).then(JSON.parse, () => ({}));
+  const settings =
+    (await readJson5(join(configDir, "community", "settings.json"))) ?? {};
   const notImported = [
     ...(settings.session_creation ? ["community session creation"] : []),
     ...systems
