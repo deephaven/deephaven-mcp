@@ -31,7 +31,7 @@ as a changed line there. The details are one call down.
 
 Because actions take plain data, it doesn't matter where the answers came from.
 `dh auth migrate` reads them from an old config file and calls the same `signIn`
-and `commitSignIn` as login. Saved profiles and `DH_*` environment variables
+and `commitSignIn` as login. Saved profiles and `DH_CLI_*` environment variables
 also go through `signIn`, so a new sign-in method needs one case in
 `askSignInCredentials` and one in `signInAction`. Code outside the CLI, like an MCP
 tool, could call the actions the same way. Actions can be tested without a
@@ -214,6 +214,11 @@ Names should make sense where they're called, not just where they're defined.
 - Data types name what they hold: `SignInRequest`, `ProfileToSave`,
   `OfferedMethod`, `PriorSignIn` (rather than `how`, `known` or `recipe`).
 - Shared modules don't use auth terms.
+- Environment variables `dh` defines start with `DH_CLI_`, such as
+  `DH_CLI_PROFILE` — Deephaven Enterprise's own scripts set other `DH_`
+  variables, such as `DH_INSTALL_DIR` and `DH_CONFIG_DIR`. A Deephaven
+  variable `dh` reads for the same thing keeps its name, such as
+  `DH_INSTALL_DIR` for the install shell plugins come from.
 
 ## Review checklist
 

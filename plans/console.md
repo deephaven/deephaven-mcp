@@ -25,7 +25,7 @@ failure reporting, and cleanup.
 
 - `<console>`: shortcode or full server console ID. Consoles are named
   `IC - dh CLI - <shortcode>`. Shortcodes are unique across all profiles in
-  `DH_CONFIG_DIR`.
+  `DH_CLI_CONFIG_DIR`.
 - Settings: `--language python|groovy`, `--heap-size-gb <n>`, `--server <name>`,
   `--engine <name>`, or `--json '{…}'` for those plus `jvmArgs`, `environment`,
   `autoDeleteTimeoutSeconds`. Per field: flag > `--json` > default.
@@ -148,7 +148,7 @@ Auth, credential, network, and internal errors use their existing codes and exit
   profiles and retain reservations after deletion. Interrupted creates remain
   discoverable by name.
 - Store shortcode/full-ID-to-profile mappings, selections,
-  and defaults in `DH_CONFIG_DIR`: locked atomic
+  and defaults in `DH_CLI_CONFIG_DIR`: locked atomic
   owner-only files; network calls outside locks. Profile references use
   server + login user + operate-as user and survive renames.
 

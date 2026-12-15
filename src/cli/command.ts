@@ -17,9 +17,9 @@ export interface Context {
   ui: Prompter;
   /** True with `-o json`. */
   json: boolean;
-  /** `--profile`, then `DH_PROFILE`. */
+  /** `--profile`, then `DH_CLI_PROFILE`. */
   profile?: string;
-  /** `--profile` alone, without the `DH_PROFILE` fallback. */
+  /** `--profile` alone, without the `DH_CLI_PROFILE` fallback. */
   profileFlag?: string;
   /** True with --no-prompt (or the hidden --no-input). */
   noPrompt: boolean;
@@ -73,7 +73,7 @@ export function defineCommand<Opts = Record<string, never>>(
 
 /** The flags every command accepts. */
 export const GLOBAL_OPTIONS = [
-  new Option("--profile <name>", "Profile to use (env DH_PROFILE)."),
+  new Option("--profile <name>", "Profile to use (env DH_CLI_PROFILE)."),
   new Option("-o, --output <format>", "Output format.")
     .choices(["human", "json", "silent"])
     .default("human"),
@@ -109,7 +109,7 @@ function contextFromFlags(cmd: Command, lifecycle: CommandLifecycle): Context {
     store: new Store(),
     ui: lazyPrompter(!noPrompt),
     json: g.output === "json",
-    profile: g.profile ?? (process.env.DH_PROFILE || undefined),
+    profile: g.profile ?? (process.env.DH_CLI_PROFILE || undefined),
     profileFlag: g.profile,
     noPrompt,
     cli,

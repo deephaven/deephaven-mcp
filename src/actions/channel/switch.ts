@@ -39,7 +39,7 @@ export async function switchChannel(
   lifecycle: CommandLifecycle,
 ): Promise<Switched> {
   const installed = (await readMeta()).version;
-  // Always the channel's own manifest: DH_UPDATE_URL redirects only auto-update.
+  // Always the channel's own manifest: DH_CLI_UPDATE_URL redirects only auto-update.
   const url = channelManifestUrl(channel);
   const manifest = await fetchChannelManifest(channel, url, lifecycle.signal);
   const binary = await downloadBuild(

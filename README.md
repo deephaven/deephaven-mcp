@@ -14,20 +14,20 @@ irm https://github.com/deephaven/deephaven-mcp/releases/download/cli-channel-rel
 ```
 
 This installs to `~/.local/bin/dh` (Windows:
-`%LOCALAPPDATA%\Programs\dh\dh.exe`; override with `DH_INSTALL_DIR`) and adds
+`%LOCALAPPDATA%\Programs\dh\dh.exe`; override with `DH_CLI_INSTALL_DIR`) and adds
 that directory to your `PATH`: on macOS/Linux via your shell's startup file
 (`.zshrc`, `.bashrc`/`.bash_profile`, fish `config.fish`, or `.profile`), on
-Windows via the user `PATH`. Set `DH_INSTALL_NO_MODIFY_PATH=1` to skip that. The
+Windows via the user `PATH`. Set `DH_CLI_INSTALL_NO_MODIFY_PATH=1` to skip that. The
 directory must be writable by the user, or `dh` can't update itself.
 
 To install a specific version (`3.0.1`, `v3.0.1` or `cli-v3.0.1`, pre-releases
-included), set `DH_INSTALL_VERSION`. To stay on it, also set
-`DH_AUTO_UPDATE=off`; otherwise the next `dh` command updates to the channel's
+included), set `DH_CLI_INSTALL_VERSION`. To stay on it, also set
+`DH_CLI_AUTO_UPDATE=off`; otherwise the next `dh` command updates to the channel's
 build.
 
 ```sh
-curl -fsSL https://github.com/deephaven/deephaven-mcp/releases/download/cli-channel-release/install.sh | DH_INSTALL_VERSION=3.0.1 sh
-export DH_AUTO_UPDATE=off
+curl -fsSL https://github.com/deephaven/deephaven-mcp/releases/download/cli-channel-release/install.sh | DH_CLI_INSTALL_VERSION=3.0.1 sh
+export DH_CLI_AUTO_UPDATE=off
 ```
 
 ## Signing in
@@ -53,7 +53,7 @@ and Community support.
 ## Release channels
 
 Each install follows one release channel: `release` (the default), `rc`, or an
-experimental `alpha-<id>`. Install on a channel with `DH_CHANNEL=rc` in the
+experimental `alpha-<id>`. Install on a channel with `DH_CLI_CHANNEL=rc` in the
 install command; switch an existing install with `dh channel use rc`. See
 [Release channels](docs/CHANNELS.md) for side-by-side installs, JSON output and
 per-channel profiles.
@@ -77,16 +77,16 @@ the same machine, are coming.
 
 ## Auto-update
 
-`dh` checks its channel's build at most once per `DH_UPDATE_INTERVAL` (default
+`dh` checks its channel's build at most once per `DH_CLI_UPDATE_INTERVAL` (default
 24 hours) and, if its version differs, replaces itself after verifying its
 SHA-256.
 
-| Env var              | Effect                                                                |
-| -------------------- | --------------------------------------------------------------------- |
-| `DH_UPDATE_URL`      | Manifest URL (unset or empty: the `cli-channel-<channel>` release's) |
-| `DH_UPDATE_INTERVAL` | Hours between update checks (default 24; 0 = always)                  |
-| `DH_AUTO_UPDATE=off` | Disable auto-update                                                   |
-| `DH_DEBUG=1`         | Print update errors (otherwise updates fail silently)                 |
+| Env var                  | Effect                                                               |
+| ------------------------ | -------------------------------------------------------------------- |
+| `DH_CLI_UPDATE_URL`      | Manifest URL (unset or empty: the `cli-channel-<channel>` release's) |
+| `DH_CLI_UPDATE_INTERVAL` | Hours between update checks (default 24; 0 = always)                 |
+| `DH_CLI_AUTO_UPDATE=off` | Disable auto-update                                                  |
+| `DH_CLI_DEBUG=1`         | Print update errors (otherwise updates fail silently)                |
 
 Update and install URLs, including every redirect, must use HTTPS. Plain HTTP is
 allowed only for loopback (`localhost`, `127.0.0.1`, `[::1]`) test servers;

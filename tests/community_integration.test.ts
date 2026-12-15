@@ -17,11 +17,11 @@ async function run(
   env: Record<string, string> = {},
 ) {
   const out = await spawn([...CLI, ...args, "-o", "json", "--no-prompt"], {
-    DH_CONFIG_DIR: dir,
+    DH_CLI_CONFIG_DIR: dir,
     DH_AI_DATA_DIR: join(dir, "none"),
-    DH_AUTO_UPDATE: "off",
-    DH_PROFILE: undefined,
-    DH_SERVER: undefined,
+    DH_CLI_AUTO_UPDATE: "off",
+    DH_CLI_PROFILE: undefined,
+    DH_CLI_SERVER: undefined,
     ...env,
   });
   return {
@@ -69,8 +69,8 @@ test.skipIf(!PSK_URL || !PSK)(
     expect(JSON.parse(wrong.stderr).code).toBe("auth_expired");
 
     const env2 = await run(dir, ["auth", "status"], {
-      DH_SERVER: PSK_URL,
-      DH_PSK: PSK,
+      DH_CLI_SERVER: PSK_URL,
+      DH_CLI_PSK: PSK,
     });
     expect(env2.code, env2.stderr).toBe(0);
     expect(env2.json.profile).toBeNull();

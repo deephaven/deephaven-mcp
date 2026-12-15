@@ -14,7 +14,7 @@ export type ChannelVersion =
 
 /**
  * Fetches `channel`'s manifest (the channel release's own, ignoring
- * `DH_UPDATE_URL`) and returns its version. Never throws, except when
+ * `DH_CLI_UPDATE_URL`) and returns its version. Never throws, except when
  * `signal` is aborted.
  */
 export async function channelVersion(

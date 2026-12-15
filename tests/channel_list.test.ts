@@ -30,7 +30,7 @@ const sha256 = (text: string) =>
  * build (version 3.1.0) at a temp executable path, its dh.meta saying
  * `followed` and `installed` (as the install scripts write it), with every
  * `cli-channel-<name>` manifest fetch answered from `answers` (unlisted
- * channels 404). Any other manifest URL, such as `DH_UPDATE_URL`, answers
+ * channels 404). Any other manifest URL, such as `DH_CLI_UPDATE_URL`, answers
  * version 9.9.9. Each manifest's build for this platform is
  * {@link buildOf} its version. With `installDuring`, each manifest fetch first
  * installs that version, as another dh's update would: the executable and
@@ -148,10 +148,10 @@ async function dh(
   const dh = () =>
     run([process.execPath, "--no-env-file", script, ...args], {
       DH_TEST_EXEC_PATH: exe,
-      DH_CONFIG_DIR: join(tmp, "config"),
-      DH_AUTO_UPDATE: "",
-      DH_UPDATE_INTERVAL: "0",
-      DH_UPDATE_URL: undefined,
+      DH_CLI_CONFIG_DIR: join(tmp, "config"),
+      DH_CLI_AUTO_UPDATE: "",
+      DH_CLI_UPDATE_INTERVAL: "0",
+      DH_CLI_UPDATE_URL: undefined,
       ...env,
     });
   const result = holdLock
@@ -212,10 +212,12 @@ describe("[channels-cli-2] dh channel", () => {
     ]);
   });
 
-  test("DH_UPDATE_URL doesn't change the listed versions", async () => {
+  test("DH_CLI_UPDATE_URL doesn't change the listed versions", async () => {
     const r = await dh(["channel"], {
       answers: PUBLISHED,
-      env: { DH_UPDATE_URL: "https://updates.example.invalid/manifest.json" },
+      env: {
+        DH_CLI_UPDATE_URL: "https://updates.example.invalid/manifest.json",
+      },
     });
     expect(r.stdout).toBe("● release   3.1.1\n  rc        3.2.0-rc.3\n");
   });
@@ -243,7 +245,7 @@ describe("[channels-cli-2] dh channel", () => {
     const off = await dh(["channel"], {
       followed: "rc",
       answers: PUBLISHED,
-      env: { DH_AUTO_UPDATE: "off" },
+      env: { DH_CLI_AUTO_UPDATE: "off" },
     });
     expect(off.stdout).toContain("not rc; auto-update is off.");
   });
@@ -264,10 +266,12 @@ describe("[channels-cli-2] dh channel use", () => {
   });
 
   test("JSON reports from and to; equal when already current", async () => {
-    // A due auto-update from DH_UPDATE_URL (9.9.9) doesn't follow it either.
+    // A due auto-update from DH_CLI_UPDATE_URL (9.9.9) doesn't follow it either.
     const r = await dh(["channel", "use", "rc", "-o", "json"], {
       answers: { rc: "3.1.0" },
-      env: { DH_UPDATE_URL: "https://updates.example.invalid/manifest.json" },
+      env: {
+        DH_CLI_UPDATE_URL: "https://updates.example.invalid/manifest.json",
+      },
     });
     expect(r.code, r.stderr).toBe(0);
     expect(JSON.parse(r.stdout)).toEqual({
@@ -281,10 +285,12 @@ describe("[channels-cli-2] dh channel use", () => {
     );
   });
 
-  test("installs the channel's build, not DH_UPDATE_URL's", async () => {
+  test("installs the channel's build, not DH_CLI_UPDATE_URL's", async () => {
     const r = await dh(["channel", "use", "rc", "-o", "json"], {
       answers: PUBLISHED,
-      env: { DH_UPDATE_URL: "https://updates.example.invalid/manifest.json" },
+      env: {
+        DH_CLI_UPDATE_URL: "https://updates.example.invalid/manifest.json",
+      },
     });
     expect(r.code, r.stderr).toBe(0);
     expect(JSON.parse(r.stdout).to).toBe("3.2.0-rc.3");

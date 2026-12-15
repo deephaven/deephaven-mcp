@@ -66,7 +66,7 @@ export const channel = defineCommand({
     }
     if (CHANNEL !== followed) {
       const off =
-        process.env.DH_AUTO_UPDATE === "off" ? "; auto-update is off" : "";
+        process.env.DH_CLI_AUTO_UPDATE === "off" ? "; auto-update is off" : "";
       human.push(
         `! Running ${VERSION} from the ${CHANNEL} channel, not ${followed}${off}.`,
         `  Run \`${BIN} channel use ${followed}\` to install ${followed}'s build now.`,

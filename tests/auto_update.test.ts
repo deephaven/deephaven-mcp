@@ -170,9 +170,9 @@ async function probeUpdate(
     process.execPath,
     ["--no-env-file", "-e", probe],
     {
-      DH_AUTO_UPDATE: "",
-      DH_UPDATE_INTERVAL: "0",
-      DH_UPDATE_URL: undefined,
+      DH_CLI_AUTO_UPDATE: "",
+      DH_CLI_UPDATE_INTERVAL: "0",
+      DH_CLI_UPDATE_URL: undefined,
       ...env,
       DH_TEST_EXEC_PATH: execPath,
     },
@@ -183,7 +183,7 @@ async function probeUpdate(
 const channelUrl = (channel: string) =>
   `https://github.com/example/repo/releases/download/cli-channel-${channel}/manifest.json`;
 
-test("[channels-cli-1] auto-update fetches the followed channel's manifest, or DH_UPDATE_URL", async () => {
+test("[channels-cli-1] auto-update fetches the followed channel's manifest, or DH_CLI_UPDATE_URL", async () => {
   const tmp = await mkdtemp(join(tmpdir(), "dh-update-probe-"));
   const exe = join(tmp, "dh");
   const meta = `${exe}.meta`;
@@ -195,12 +195,12 @@ test("[channels-cli-1] auto-update fetches the followed channel's manifest, or D
       [overrideUrl, overrideUrl],
     ];
     for (const [value, expected] of cases) {
-      const result = await probeUpdate(exe, { DH_UPDATE_URL: value });
+      const result = await probeUpdate(exe, { DH_CLI_UPDATE_URL: value });
       expect(result.success, result.stderr).toBe(true);
       expect(result.stdout.trim()).toBe(expected);
     }
 
-    const invalid = await probeUpdate(exe, { DH_UPDATE_URL: "   " });
+    const invalid = await probeUpdate(exe, { DH_CLI_UPDATE_URL: "   " });
     expect(invalid.success).toBe(false);
     expect(invalid.stderr).toContain("Invalid URL");
 
@@ -213,7 +213,7 @@ test("[channels-cli-1] auto-update fetches the followed channel's manifest, or D
     expect(Date.parse(kept.lastUpdateCheck)).toBeGreaterThan(0);
 
     // Throttled by lastUpdateCheck, unless the interval is 0.
-    const throttled = await probeUpdate(exe, { DH_UPDATE_INTERVAL: "1" });
+    const throttled = await probeUpdate(exe, { DH_CLI_UPDATE_INTERVAL: "1" });
     expect(throttled.stdout.trim()).toBe("");
 
     for (const bad of ["{not json", "[]", '{"channel":"Bad Name"}']) {
@@ -256,7 +256,7 @@ async function updateWith(
   const sha256 = createHash("sha256").update(NEW).digest("hex");
   const result = await probeUpdate(
     exe,
-    { DH_DEBUG: "1", ...env },
+    { DH_CLI_DEBUG: "1", ...env },
     {
       fetchBody: `
       if (String(url).endsWith("manifest.json")) {
@@ -363,8 +363,8 @@ test("[channels-pub-6] the install scripts install on a channel", async () => {
   const { tmp, requests, repo, buildRelease, publishChannel, metaOf } = gh;
   const tag = `cli-v${VERSION}`;
   const installEnv = {
-    DH_INSTALL_NO_MODIFY_PATH: "1",
-    DH_INSTALL_REPO_URL: repo,
+    DH_CLI_INSTALL_NO_MODIFY_PATH: "1",
+    DH_CLI_INSTALL_REPO_URL: repo,
   };
   try {
     await buildRelease(tag, VERSION);
@@ -376,7 +376,7 @@ test("[channels-pub-6] the install scripts install on a channel", async () => {
     const install = ok(
       await run(INSTALL.cmd, INSTALL.args, {
         ...installEnv,
-        DH_INSTALL_DIR: bin,
+        DH_CLI_INSTALL_DIR: bin,
       }),
     );
     expect(install.stdout).toContain(`Installed ${BIN} v${VERSION}`);
@@ -390,8 +390,8 @@ test("[channels-pub-6] the install scripts install on a channel", async () => {
     const rcInstall = ok(
       await run(INSTALL.cmd, INSTALL.args, {
         ...installEnv,
-        DH_INSTALL_DIR: rcBin,
-        DH_CHANNEL: "rc",
+        DH_CLI_INSTALL_DIR: rcBin,
+        DH_CLI_CHANNEL: "rc",
       }),
     );
     expect(rcInstall.stdout).toContain(rcVersion);
@@ -399,8 +399,8 @@ test("[channels-pub-6] the install scripts install on a channel", async () => {
 
     const unpublished = await run(INSTALL.cmd, INSTALL.args, {
       ...installEnv,
-      DH_INSTALL_DIR: join(tmp, "bin-nope"),
-      DH_CHANNEL: "nope",
+      DH_CLI_INSTALL_DIR: join(tmp, "bin-nope"),
+      DH_CLI_CHANNEL: "nope",
     });
     expect(unpublished.success).toBe(false);
     expect(unpublished.stderr).toContain(`${BIN}: no channel nope`);
@@ -408,8 +408,8 @@ test("[channels-pub-6] the install scripts install on a channel", async () => {
     // 40 characters is the longest valid name: it gets as far as the download.
     const longest = await run(INSTALL.cmd, INSTALL.args, {
       ...installEnv,
-      DH_INSTALL_DIR: join(tmp, "bin-longest"),
-      DH_CHANNEL: "a".repeat(40),
+      DH_CLI_INSTALL_DIR: join(tmp, "bin-longest"),
+      DH_CLI_CHANNEL: "a".repeat(40),
     });
     expect(longest.success).toBe(false);
     expect(longest.stderr).toContain(`no channel ${"a".repeat(40)}`);
@@ -426,8 +426,8 @@ test("[channels-pub-6] the install scripts install on a channel", async () => {
       const before = requests.count;
       const rejected = await run(INSTALL.cmd, INSTALL.args, {
         ...installEnv,
-        DH_INSTALL_DIR: join(tmp, "bin-bad"),
-        DH_CHANNEL: channel,
+        DH_CLI_INSTALL_DIR: join(tmp, "bin-bad"),
+        DH_CLI_CHANNEL: channel,
       });
       expect(rejected.success).toBe(false);
       expect(rejected.stderr.toLowerCase()).toMatch(/reserved|invalid channel/);
@@ -446,8 +446,8 @@ test("[channels-pub-6] the install scripts install on a channel", async () => {
       const out = ok(
         await run(INSTALL.cmd, INSTALL.args, {
           ...installEnv,
-          DH_INSTALL_DIR: dir,
-          DH_INSTALL_VERSION: pinned,
+          DH_CLI_INSTALL_DIR: dir,
+          DH_CLI_INSTALL_VERSION: pinned,
         }),
       );
       expect(out.stdout).toContain(`Installed ${BIN} v${version}`);
@@ -469,20 +469,20 @@ test("[channels-cli-1] [channels-cli-2] dh installed with the install script upd
 
     const bin = join(tmp, "bin");
     const installEnv = {
-      DH_INSTALL_DIR: bin,
-      DH_INSTALL_NO_MODIFY_PATH: "1",
+      DH_CLI_INSTALL_DIR: bin,
+      DH_CLI_INSTALL_NO_MODIFY_PATH: "1",
     };
     const insecure = await run(INSTALL.cmd, INSTALL.args, {
       ...installEnv,
-      DH_INSTALL_REPO_URL: "http://example.com/dh",
+      DH_CLI_INSTALL_REPO_URL: "http://example.com/dh",
     });
     expect(insecure.success).toBe(false);
     expect(insecure.stderr).toContain("insecure URL");
 
     const redirected = await run(INSTALL.cmd, INSTALL.args, {
       ...installEnv,
-      DH_INSTALL_REPO_URL: repo,
-      DH_INSTALL_VERSION: INSECURE_TAG,
+      DH_CLI_INSTALL_REPO_URL: repo,
+      DH_CLI_INSTALL_VERSION: INSECURE_TAG,
     });
     expect(redirected.success).toBe(false);
     // curl's wording varies by version; both start with this.
@@ -493,7 +493,7 @@ test("[channels-cli-1] [channels-cli-2] dh installed with the install script upd
     const install = ok(
       await run(INSTALL.cmd, INSTALL.args, {
         ...installEnv,
-        DH_INSTALL_REPO_URL: repo,
+        DH_CLI_INSTALL_REPO_URL: repo,
       }),
     );
     expect(install.stdout).toContain(`Installed ${BIN} v${VERSION}`);
@@ -504,8 +504,8 @@ test("[channels-cli-1] [channels-cli-2] dh installed with the install script upd
       await mkdir(home);
       const pathEnv = {
         ...installEnv,
-        DH_INSTALL_REPO_URL: repo,
-        DH_INSTALL_NO_MODIFY_PATH: "",
+        DH_CLI_INSTALL_REPO_URL: repo,
+        DH_CLI_INSTALL_NO_MODIFY_PATH: "",
         HOME: home,
         ZDOTDIR: home,
         SHELL: "/bin/zsh",
@@ -523,7 +523,7 @@ test("[channels-cli-1] [channels-cli-2] dh installed with the install script upd
       const colon = ok(
         await run(INSTALL.cmd, INSTALL.args, {
           ...pathEnv,
-          DH_INSTALL_DIR: join(tmp, "with:colon"),
+          DH_CLI_INSTALL_DIR: join(tmp, "with:colon"),
           HOME: colonHome,
           ZDOTDIR: colonHome,
         }),
@@ -546,8 +546,8 @@ test("[channels-cli-1] [channels-cli-2] dh installed with the install script upd
             ok(
               await run(INSTALL.cmd, INSTALL.args, {
                 ...installEnv,
-                DH_INSTALL_REPO_URL: repo,
-                DH_INSTALL_NO_MODIFY_PATH: "",
+                DH_CLI_INSTALL_REPO_URL: repo,
+                DH_CLI_INSTALL_NO_MODIFY_PATH: "",
               }),
             );
           }
@@ -560,11 +560,11 @@ test("[channels-cli-1] [channels-cli-2] dh installed with the install script upd
 
     const exe = join(bin, WINDOWS ? `${BIN}.exe` : BIN);
     const env = {
-      DH_UPDATE_URL: `${repo}/releases/download/cli-channel-release/manifest.json`,
-      DH_DEBUG: "1",
-      DH_CONFIG_DIR: join(tmp, "config"),
+      DH_CLI_UPDATE_URL: `${repo}/releases/download/cli-channel-release/manifest.json`,
+      DH_CLI_DEBUG: "1",
+      DH_CLI_CONFIG_DIR: join(tmp, "config"),
     };
-    const now = { ...env, DH_UPDATE_INTERVAL: "0" };
+    const now = { ...env, DH_CLI_UPDATE_INTERVAL: "0" };
     const version = async () => (await run(exe, ["--version"], env)).stdout;
 
     expect(await version()).toContain(VERSION);
@@ -575,7 +575,7 @@ test("[channels-cli-1] [channels-cli-2] dh installed with the install script upd
       const found = await run(
         exe,
         ["auth", "login", `https://localhost:${h2.port}`, "--no-prompt"],
-        { ...env, DH_AUTO_UPDATE: "off", NODE_EXTRA_CA_CERTS: TEST_CA },
+        { ...env, DH_CLI_AUTO_UPDATE: "off", NODE_EXTRA_CA_CERTS: TEST_CA },
       );
       expect(found.stdout).toContain("(Deephaven Enterprise)");
     } finally {
@@ -596,7 +596,7 @@ test("[channels-cli-1] [channels-cli-2] dh installed with the install script upd
     expect(throttled.stderr).not.toContain(`Updated ${BIN}`);
     expect(await version()).toContain(VERSION);
 
-    await run(exe, [], { ...now, DH_AUTO_UPDATE: "off" });
+    await run(exe, [], { ...now, DH_CLI_AUTO_UPDATE: "off" });
     expect(await version()).toContain(VERSION);
 
     const asset = join(release(tag), binaryName(PLATFORM));
@@ -646,7 +646,7 @@ test("[channels-cli-1] [channels-cli-2] dh installed with the install script upd
 
     const redirect = await run(exe, [], {
       ...now,
-      DH_UPDATE_URL: `${repo}/releases/download/${INSECURE_TAG}/manifest.json`,
+      DH_CLI_UPDATE_URL: `${repo}/releases/download/${INSECURE_TAG}/manifest.json`,
     });
     expect(redirect.stderr).toContain("insecure URL");
     expect(await version()).toContain(NEXT);
@@ -654,7 +654,7 @@ test("[channels-cli-1] [channels-cli-2] dh installed with the install script upd
     // A repo dh runs inside must not configure it (Bun binaries autoload these by default).
     const hostile = join(tmp, "hostile-cwd");
     await mkdir(hostile);
-    await writeFile(join(hostile, ".env"), "DH_DEBUG=1\n");
+    await writeFile(join(hostile, ".env"), "DH_CLI_DEBUG=1\n");
     await writeFile(join(hostile, "preload.ts"), 'console.error("PRELOADED");');
     await writeFile(
       join(hostile, "bunfig.toml"),
@@ -666,8 +666,8 @@ test("[channels-cli-1] [channels-cli-2] dh installed with the install script upd
       [],
       {
         ...now,
-        DH_UPDATE_URL: `${repo}/releases/download/${INSECURE_TAG}/manifest.json`,
-        DH_DEBUG: undefined,
+        DH_CLI_UPDATE_URL: `${repo}/releases/download/${INSECURE_TAG}/manifest.json`,
+        DH_CLI_DEBUG: undefined,
       },
       hostile,
     );

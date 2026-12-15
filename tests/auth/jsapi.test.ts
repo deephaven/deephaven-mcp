@@ -36,7 +36,7 @@ test("Enterprise Core+ manager respects CLI logging after API initialization", a
   for (const value of [undefined, "", "0", "1", "other"]) {
     const result = await run(
       [process.execPath, ...RUNTIME_FLAGS, fixture, cache],
-      { DH_DEBUG: value },
+      { DH_CLI_DEBUG: value },
     );
     expect(result.code, result.stderr).toBe(0);
     expect(JSON.parse(result.stdout)).toEqual({ ok: true });
@@ -49,7 +49,7 @@ test("Enterprise Core+ manager respects CLI logging after API initialization", a
   }
   const uncapped = await run(
     [process.execPath, ...RUNTIME_FLAGS, fixture, cache, "uncapped"],
-    { DH_DEBUG: "1" },
+    { DH_CLI_DEBUG: "1" },
   );
   expect(uncapped.code, uncapped.stderr).toBe(0);
   expect(uncapped.stderr).toContain("worker-token");
@@ -86,7 +86,7 @@ test("Core+ API loader handles long proxy paths without mixing modules", async (
     `;
     const result = await run(
       [process.execPath, ...RUNTIME_FLAGS, "-e", script],
-      { DH_DEBUG: undefined },
+      { DH_CLI_DEBUG: undefined },
     );
     expect(result.code, result.stderr).toBe(0);
     expect(result.stderr).toBe("");
@@ -132,7 +132,7 @@ test("Core+ API loader keeps existing loggers quiet or safely redirected", async
     `;
     const result = await run(
       [process.execPath, ...RUNTIME_FLAGS, "-e", script],
-      { DH_DEBUG: undefined },
+      { DH_CLI_DEBUG: undefined },
     );
     expect(result.code).toBe(0);
     expect(result.stderr).toBe("");
@@ -159,7 +159,7 @@ test("Core+ API loader keeps existing loggers quiet or safely redirected", async
     `;
     const debug = await run(
       [process.execPath, ...RUNTIME_FLAGS, "-e", debugScript],
-      { DH_DEBUG: "1" },
+      { DH_CLI_DEBUG: "1" },
     );
     expect(debug.code).toBe(0);
     expect(debug.stdout).toBe("ok");

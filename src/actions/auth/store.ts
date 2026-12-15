@@ -111,12 +111,12 @@ const WINDOWS = process.platform === "win32";
 const LOCK_WAIT_MS = 10_000;
 
 /**
- * `$DH_CONFIG_DIR`, else `~/.deephaven/cli` (`%APPDATA%\Deephaven\cli` on
+ * `$DH_CLI_CONFIG_DIR`, else `~/.deephaven/cli` (`%APPDATA%\Deephaven\cli` on
  * Windows) for release builds and `cli-<channel>` beside it for others.
  * `channel` defaults to the build's.
  */
 export function configDir(channel: string = CHANNEL): string {
-  const override = process.env.DH_CONFIG_DIR;
+  const override = process.env.DH_CLI_CONFIG_DIR;
   if (override) return override;
   // One folder per build channel keeps rc and alpha configs apart from release's.
   const leaf = channel === RELEASE_CHANNEL ? "cli" : `cli-${channel}`;
