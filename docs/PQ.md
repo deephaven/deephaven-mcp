@@ -88,8 +88,8 @@ dh pq --sort name --fields status,serial,name,owner --preview 2 --field-preview 
 dh pq -o json --sort name --fields status,serial,name,owner --preview 2 --field-preview 2
 ```
 
-PQ lists omit column metadata and always include `selected_index`. It identifies
-the selected PQ in `items`, or is `null` when the selected PQ is absent.
+PQ lists always include `selected_index`. It identifies the selected PQ in
+`items`, or is `null` when the selected PQ is absent.
 
 ## Create and modify
 

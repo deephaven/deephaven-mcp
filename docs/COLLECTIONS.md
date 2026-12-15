@@ -1,7 +1,7 @@
 # Collection shaping
 
 Commands that return filterable or arbitrarily large collections use these
-options to control filtering, ordering, row selection, fields, and JSON shape.
+options to control filtering, ordering, item selection, fields, and JSON shape.
 
 ## Options
 
@@ -10,9 +10,9 @@ options to control filtering, ordering, row selection, fields, and JSON shape.
 | `--filter <expression>` | AIP-160-based filtering over documented scalar fields, with a string `:` extension. |
 | `--sort <fields>` | AIP-132-style field ordering, with an additional `asc` suffix. |
 | `--reverse` | Reverse the ordered result. |
-| `--preview <n\|all>` | Split up to N rows between the first and last rows; default 20 (10 from each end). |
-| `--limit <n>` | Return the first N rows. |
-| `--tail <n>` | Return the last N rows in their original order. |
+| `--preview <n\|all>` | Split up to N items between the first and last items; default 20 (10 from each end). |
+| `--limit <n>` | Return the first N items. |
+| `--tail <n>` | Return the last N items in their original order. |
 | `--viewport <start:end>` | Return a zero-based, end-exclusive Python-style slice. |
 | `--fields <paths>` | Select comma-separated field paths in the requested order. |
 | `--field-preview <n\|all>` | Display up to N fields split between the first and last; default 20 (10 from each end). |
@@ -61,27 +61,27 @@ dh pq --sort 'name,serial desc'
 dh pq --sort name --reverse
 ```
 
-## Row selection
+## Item selection
 
 Apply operations in this order:
 
 1. Filter
 2. Sort
 3. Reverse
-4. Row selection
+4. Item selection
 5. Project fields
 
-`--preview N` returns all rows when N is at least the match count. Otherwise,
-it returns the first `ceil(N/2)` and last `floor(N/2)` rows.
+`--preview N` returns all items when N is at least the match count. Otherwise,
+it returns the first `ceil(N/2)` and last `floor(N/2)` items.
 
-`--limit N` returns the first N rows. `--tail N` returns the last N rows in
+`--limit N` returns the first N items. `--tail N` returns the last N items in
 their original order. Both select from the filtered, sorted, and reversed
-result and keep that order. `--preview all` requests all rows.
+result and keep that order. `--preview all` requests all items.
 
 Preview, limit, tail, and viewport replace the default preview. They are
 exclusive; combining them is invalid.
 
-Limit, tail, and preview accept `0` for no rows.
+Limit, tail, and preview accept `0` for no items.
 
 ### Viewport
 
@@ -97,7 +97,7 @@ dh pq --viewport=:
 - An omitted end means the end of the filtered and sorted result.
 - Negative endpoints count from the end.
 - Endpoints clip to the result size.
-- An empty or reversed interval returns no rows.
+- An empty or reversed interval returns no items.
 
 ## Fields
 
@@ -116,10 +116,13 @@ split between the first `ceil(N/2)` and last `floor(N/2)` fields. The default
 is 20 (10 from each end); `--field-preview all` displays all selected fields.
 
 Unknown field paths are checked against the field schema, appear in
-`unmatched_fields`, and produce a stderr warning even when no rows are returned.
+`unmatched_fields`, and produce a stderr warning even when no items are returned.
 Valid paths absent from every returned item also appear in `unmatched_fields`
-and warn when at least one row is returned; without rows, their presence cannot
-be determined.
+and warn when at least one item is returned; without items, their presence
+cannot be determined.
+
+Invalid inputs, repeated single-value flags, incompatible item-selection options,
+and invalid viewport endpoints fail with usage guidance.
 
 ## Human-readable tables
 
@@ -138,7 +141,8 @@ Returned 2 of 4 PQs; 2 of 4 fields shown.
 ## JSON collections
 
 Filterable, arbitrarily large collections use an object containing an `items`
-array and shaping metadata:
+array and shaping metadata. PQ lists also include `selected_index`, which is
+`null` when the selected PQ is absent from `items`.
 
 ```json
 {
@@ -146,44 +150,19 @@ array and shaping metadata:
     {"status": "Running", "owner": "alice@example.com"},
     {"status": "Stopped", "owner": "dave@example.com"}
   ],
-  "row_ranges": [{"start": 0, "end": 1}, {"start": 3, "end": 4}],
-  "total_rows": 4,
-  "omitted_rows": 2,
-  "total_columns": 4,
-  "omitted_columns": 2,
+  "selected_index": 0,
+  "item_ranges": [{"start": 0, "end": 1}, {"start": 3, "end": 4}],
+  "total_items": 4,
+  "omitted_items": 2,
+  "total_fields": 4,
+  "omitted_fields": 2,
   "is_complete": false
 }
 ```
 
-`row_ranges` index the filtered, sorted, and reversed result before row
-selection. JSON ranges are zero-based and end-exclusive. `omitted_rows` and
-`omitted_columns` make truncation explicit; included counts can be derived
-from the totals minus those counts. `is_complete` is true when all rows and
-selected fields are included.
-
-An optional `columns` array describes displayed fields by name and type when
-the field schema comes from the data, such as a Deephaven table whose columns
-depend on the table:
-
-```json
-{
-  "columns": [
-    {"name": "Symbol", "type": "java.lang.String"},
-    {"name": "Price", "type": "double"}
-  ],
-  "items": [{"Symbol": "AAPL", "Price": 101.5}],
-  "row_ranges": [{"start": 0, "end": 1}],
-  "total_rows": 1,
-  "omitted_rows": 0,
-  "total_columns": 2,
-  "omitted_columns": 0,
-  "is_complete": true
-}
-```
-
-Collections whose fields are defined by the command, such as PQ lists, omit
-`columns`. PQ lists include `selected_index` and use `null` when the selected
-PQ is absent from `items`.
-
-Invalid inputs, repeated single-value flags, incompatible row-selection options,
-and invalid viewport endpoints fail with usage guidance.
+`item_ranges` index the filtered, sorted, and reversed result before item
+selection. JSON ranges are zero-based and end-exclusive. `total_fields` and
+`omitted_fields` count selected fields and omitted fields, respectively, for
+any collection. `omitted_items` and `omitted_fields` make truncation explicit;
+included counts can be derived from the totals minus those counts.
+`is_complete` is true when all items and selected fields are included.
