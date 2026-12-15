@@ -58,6 +58,10 @@ all overrides.
 - Create and delete wait for server confirmation. Ctrl-C stops the CLI wait,
   not accepted server work. For an unknown outcome, inspect with
   `dh console detail <shortcode>` before retrying.
+- Delete prompts for confirmation unless `--force` is set. `--force` also
+  suppresses other prompts; missing required input produces an error with
+  guidance. Use `--force` with `--no-prompt` or in a non-interactive terminal;
+  `--no-prompt` alone does not confirm deletion.
 - `detail` includes JVM arguments and environment values; treat its output as
   sensitive. JSON results go to stdout; errors and warnings go to stderr.
 - `dh console exec <file>` and `dh exec <file>` run the file verbatim relative
