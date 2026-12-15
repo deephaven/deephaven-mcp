@@ -81,7 +81,7 @@ headerless. Existing commands remain unchanged.
 | `--sort <fields>` | [AIP-132](https://google.aip.dev/132)-style ordering; also accepts `asc`. |
 | `--reverse` | Reverse the ordered result. |
 | `--preview <n\|all>` | Return up to N items split between first and last; default 20. |
-| `--limit <n>` | Return the first N items; no separate default. |
+| `--head <n>` | Return the first N items; no separate default. |
 | `--tail <n>` | Return the last N items in their original order. |
 | `--viewport <start:end>` | Return a zero-based, end-exclusive slice. |
 | `--fields <paths>` | Comma-separated command-defined field paths, in requested order; inspired by [AIP-157](https://google.aip.dev/157), not a protobuf FieldMask. |
@@ -100,7 +100,7 @@ headerless. Existing commands remain unchanged.
   observed order; omitted sort uses server order.
 - `--preview N` returns all items when at most N match; otherwise first
   `ceil(N/2)` and last `floor(N/2)`. The default preview returns first and
-  last 10. Preview, limit, and tail accept `0` for no items; `--preview all`
+  last 10. Preview, head, and tail accept `0` for no items; `--preview all`
   requests all items without an item-count cap. Command help warns that
   unrestricted or large selections can produce very large output and consume
   substantial resources, and suggests redirecting output to a file.

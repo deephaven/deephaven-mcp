@@ -11,7 +11,7 @@ options to control filtering, ordering, item selection, fields, and JSON shape.
 | `--sort <fields>` | AIP-132-style field ordering, with an additional `asc` suffix. |
 | `--reverse` | Reverse the ordered result. |
 | `--preview <n\|all>` | Split up to N items between the first and last items; default 20 (10 from each end). `all` can produce very large output. |
-| `--limit <n>` | Return the first N items. |
+| `--head <n>` | Return the first N items. |
 | `--tail <n>` | Return the last N items in their original order. |
 | `--viewport <start:end>` | Return a zero-based, end-exclusive Python-style slice. |
 | `--fields <paths>` | Select comma-separated field paths in the requested order. |
@@ -74,7 +74,7 @@ Apply operations in this order:
 `--preview N` returns all items when N is at least the match count. Otherwise,
 it returns the first `ceil(N/2)` and last `floor(N/2)` items.
 
-`--limit N` returns the first N items. `--tail N` returns the last N items in
+`--head N` returns the first N items. `--tail N` returns the last N items in
 their original order. Both select from the filtered, sorted, and reversed
 result and keep that order. `--preview all` requests all items.
 
@@ -95,10 +95,10 @@ Check that the command succeeded before using the file. The file may contain
 sensitive data. Redirection does not eliminate memory, disk, or other resource
 limits.
 
-Preview, limit, tail, and viewport replace the default preview. They are
+Preview, head, tail, and viewport replace the default preview. They are
 exclusive; combining them is invalid.
 
-Limit, tail, and preview accept `0` for no items.
+Head, tail, and preview accept `0` for no items.
 
 ### Viewport
 
