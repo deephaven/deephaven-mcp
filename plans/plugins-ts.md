@@ -9,11 +9,11 @@ links. If this plan and those disagree, they win.
 
 | # | Scope | Delivers | PR |
 | --- | --- | --- | --- |
-| 1 | Sandbox and plugin API | `sandbox-*`, `api-*` | |
-| 2 | Objects and the built-in `table` (`--reverse` only) | `obj-*` | |
+| 1 | Sandbox | `sandbox-*` | |
+| 2 | Plugin API, objects and the built-in `table` (`--reverse` only) | `api-*` but `api-3`, `obj-*` | |
 | 3 | The built-in `ui` | `ui-*` | |
-| 4 | Plugin sources, `dh plugin`, `@deephaven/cli-plugin` published | `src-*` | |
-| 5 | `table` options | Its own design, in `OBJECTS_TABLE.md`, using the PQ plan's (#223) collection shaping and table rendering | |
+| 4 | Plugin sources, `dh plugin`, `@deephaven/cli-plugin` published | `src-*`, `api-3` | |
+| 5 | `table` options | Its own design, in `OBJECTS_TABLE.md`, using the PQ plan's (#223) collection shaping and table rendering, with the `ctx` table helpers | |
 | 6 | `ui` moves to `deephaven.ui` (deephaven-plugins, then this repo) | `move-*` | |
 | — | Command plugins | Its own design | |
 
@@ -22,6 +22,32 @@ IDs it delivers and the tests that prove them. When a PR merges, link it in
 the PR column; PR 6 links one PR in each repo.
 
 ## Notes
+
+- **PR 1** proves the sandbox with test plugins run through an internal
+  runner; it adds no commands. PR 2 holds the `api-*` criteria because they're
+  written against `dh object <view>`.
+- **Built-in first:** PRs 2 and 3 load only built-in plugins. Criteria that
+  need other plugins, such as `api-1`'s bad results or `obj-4`'s resolvers,
+  are proven with unit tests that run views from plugin definitions in the
+  test; end-to-end tests use the built-ins. `api-3` checks package files, so
+  it waits for PR 4's sources. PR 3 adds end-to-end resolver tests with `ui`.
+- **PR 2's `table`** renders in the plugin itself, with the PQ plan's
+  defaults and output, so PR 5 adds options without changing that output.
+  PR 5 moves the rendering into `dh` behind the `ctx` table helpers, shared
+  with `dh pq`.
+- **PR 2's built-ins:** `packages/cli-plugin/` starts here as a Bun
+  workspace package, unpublished: `definePlugin`, the plugin types, the spec
+  checks and `buildPlugin(entry)`; the `deephaven-cli-plugin` command around
+  it comes in PR 4. `bun run build` builds each built-in and bakes in its spec
+  and module with `--define DH_BUILD_PLUGINS`. From source, `dh` imports each
+  built-in's definition for its spec, and bundles its module only when a view
+  runs, so help and `dh agents` stay fast.
+- **PR 2's console and objects:** `dh object` targets a console like
+  `dh exec` but never creates one. It lists variables with
+  `IdeConnection.subscribeToFieldUpdates` and fetches with
+  `IdeConnection.getObject`; no script session is started.
+- **PR 2's `table` reads** the first and last 10 rows with two `setViewport`
+  calls (a plugin can't build the `RangeSet` that `createSnapshot` takes).
 
 - **Engine:** `quickjs-emscripten-core` with
   `@jitl/quickjs-wasmfile-release-sync` (no asyncify), pinned. Embed the
@@ -47,7 +73,7 @@ the PR column; PR 6 links one PR in each repo.
   initial `exportedObjects`, then each message's, in arrival order.
 - **PR 6:** build the built-in `ui` module unchanged in deephaven-plugins
   `plugins/ui/src/js` into `dist/cli/` after the web build; then remove
-  `src/plugins/builtin/ui/` here. Its allowlist entries stay.
+  `src/plugins/builtin/ui/` here. Its adapters stay.
 - **`table` options candidates** (for its own design): rows (filter, sort,
   limit or viewport, distinct); columns (select, column limit, types,
   custom columns); schema only; formatting and time zone (default the

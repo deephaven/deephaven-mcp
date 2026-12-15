@@ -4,6 +4,9 @@
   "repository": "deephaven/deephaven-mcp",
   "private": true,
   "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
   "packageManager": "bun@1.4.2",
   "scripts": {
     "dev": "bun --experimental-http2-fetch src/main.ts",
@@ -17,13 +20,17 @@
     "@deephaven-enterprise/jsapi-nodejs": "2026.1.59",
     "@deephaven/log": "^1.8.0",
     "@deephaven/jsapi-nodejs": "^1.29.0",
+    "@jitl/quickjs-wasmfile-release-sync": "0.32.0",
     "commander": "^15.0.0",
     "ink": "^7.1.1",
+    "quickjs-emscripten-core": "0.32.0",
     "react": "^19.2.0",
     "semver": "^7.8.5"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.15",
+    "@deephaven-enterprise/jsapi-types": "2026.1.59",
+    "@deephaven/cli-plugin": "workspace:*",
     "@deephaven/jsapi-types": "1.0.0-dev0.40.5",
     "@types/bun": "^1.4.2",
     "@types/react": "^19.2.0",
