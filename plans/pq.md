@@ -77,53 +77,51 @@ headerless. Existing commands remain unchanged.
 
 | Flag | Behavior |
 | --- | --- |
-| `--filter <expression>` | [AIP-160](https://google.aip.dev/160) expression over documented scalar fields. |
-| `--sort <fields>` | [AIP-132](https://google.aip.dev/132) ordering; also accepts `asc`. |
+| `--filter <expression>` | [AIP-160](https://google.aip.dev/160)-based scalar filtering with a string `:` extension. |
+| `--sort <fields>` | [AIP-132](https://google.aip.dev/132)-style ordering; also accepts `asc`. |
 | `--reverse` | Reverse the ordered result. |
 | `--preview <n\|all>` | Return up to N rows split between first and last; default 20. |
 | `--limit <n>` | Return the first N rows; no separate default. |
 | `--tail <n>` | Return the last N rows in their original order. |
 | `--viewport <start:end>` | Return a zero-based, end-exclusive slice. |
-| `--fields <paths>` | Comma-separated field paths, in requested order; [AIP-157](https://google.aip.dev/157)-inspired. |
-| `--field-limit <n\|all>` | Positive count or `all`; default 20 displayed fields. |
-| `--prune-empty` | Remove null, empty string, empty array, and empty object values recursively. |
-| `--max-bytes <n>` | Cap UTF-8 output bytes; default 1,048,576, `0` disables the cap. |
-| `--allow-partial` | Allow fewer selected rows to fit the byte cap. |
+| `--fields <paths>` | Comma-separated command-defined field paths, in requested order; inspired by [AIP-157](https://google.aip.dev/157), not a protobuf FieldMask. |
+| `--field-preview <n\|all>` | First/last field split; default 20 (10 from each end), or `all`. |
 
-- [Filter subset](23152_token_improvement_plan.md#filter-syntax): string equality
-  and substring are case-insensitive. Sort is case-sensitive, nulls first
-  ascending. Serial sorts numerically; JSON uses a decimal string.
+- [Filter syntax](../docs/COLLECTIONS.md#filter): string
+  equality and `*` wildcards are case-sensitive; the project-specific string
+  `:` operator matches substrings case-insensitively. AIP-160 defines `:` for
+  collection and structured-field "has" operations, not strings. Boolean and
+  enum-valued fields support equality; the null literal is lowercase `null`.
+  Sort is case-sensitive, nulls first ascending. Serial sorts numerically; JSON
+  uses a decimal string.
 - Document each collection's filterable, sortable, and selectable fields and
   their types in command help and the user reference.
-- Filter → sort → reverse → row selection → prune → fields. PQ sort ties retain
+- Filter → sort → reverse → row selection → fields. PQ sort ties retain
   observed order; omitted sort uses server order.
 - `--preview N` returns all rows when at most N match; otherwise first
   `ceil(N/2)` and last `floor(N/2)`. The default preview returns first and
   last 10. Preview, limit, and tail accept `0` for no rows; `--preview all`
-  requests all rows subject to the byte cap.
+  requests all rows.
 - Viewport uses Python-style slices: omitted endpoints mean start/end, negative
   indexes count from the end, and endpoints clip to the filtered, sorted result.
   An empty or reversed interval returns no rows. `--viewport=:` selects all.
   Explicit row-selection flags replace the default preview and are exclusive.
-- Field limit uses the same first/last split. JSON ranges are zero-based and
+- Field preview uses the same first/last split. JSON ranges are zero-based and
   end-exclusive; counts describe matching rows and selected fields.
   `is_complete` requires all rows and selected fields.
-- `--fields` and `--prune-empty` also apply to detail. Parent paths retain
-  subtrees; absent valid paths appear in `unmatched_fields` and warn on stderr,
-  except for empty collections. Filter and sort may use unselected fields.
+- `--fields` also applies to detail. Parent paths retain subtrees; unknown paths
+  are checked against the field schema, appear in `unmatched_fields`, and warn
+  on stderr, even when no rows are returned. Valid paths absent from every
+  returned item also appear in `unmatched_fields` and warn when at least one
+  row is returned. Filter and sort may use unselected fields.
 - Invalid inputs and repeated single-value flags fail with usage guidance.
-- Byte cap covers UTF-8 stdout, metadata, and the trailing newline; overflow
-  fails before writing. Detail is always all-or-nothing.
-- List `--allow-partial` returns the largest first/last split of whole selected rows
-  that fits, with omission counts and valid JSON. Zero rows are allowed; fail
-  if the empty result exceeds the cap.
 - Share human table rendering with other tabular output, including Deephaven
   tables; support PQ's selection marker without making it a data column.
 - Reserve `--where` for native table expressions and `--columns` /
-  `--column-limit` as potential table aliases. Table filtering is a follow-up.
+  `--column-preview` as potential table aliases. Table filtering is a follow-up.
 
 ```text
-$ dh pq --sort name --fields status,serial,name,owner --preview 2 --field-limit 2
+$ dh pq --sort name --fields status,serial,name,owner --preview 2 --field-preview 2
   | Status  | ... | Owner              |
   | Running | ... | alice@example.com  |
   | ... 2 rows omitted ...             |
@@ -136,25 +134,15 @@ dh pq --viewport=10:-10  # Omit the first and last 10 rows.
 dh pq --viewport=-10:    # Last 10 rows.
 ```
 
-```text
-$ dh pq --sort name --fields name --preview all --max-bytes 128 --allow-partial
-  | Name               |
-  | alpha-feed         |
-  | ... 2 rows omitted ... |
-  | zebra-feed         |
-Returned 2 of 4 PQs.
-```
-
 ### Collection JSON
 
 Filterable, arbitrarily large collections use an object containing `items` as
 an array of row objects, row ranges, counts, and completeness.
 An optional `selected_index` identifies a selected returned row by zero-based
 index in `items`; it is `null` when no selected row is returned. PQ lists
-always include it, including after filtering or truncation. `--prune-empty`
-does not remove this metadata.
+always include it, including after filtering or truncation.
 
-`dh pq -o json --sort name --fields status,serial,name,owner --preview 2 --field-limit 2`:
+`dh pq -o json --sort name --fields status,serial,name,owner --preview 2 --field-preview 2`:
 
 ```json
 {
@@ -173,8 +161,9 @@ does not remove this metadata.
 ```
 
 An optional `columns` array describes displayed columns by name and type, in
-display order, for collections with arbitrary rather than fixed fields.
-PQ lists omit it. Example for a future Deephaven table:
+display order, for collections whose schema comes from the data, such as a
+Deephaven table. Collections with command-defined fields, such as PQ lists,
+omit it. Example for a future Deephaven table:
 
 ```json
 {
@@ -192,7 +181,7 @@ PQ lists omit it. Example for a future Deephaven table:
 ### Create and modify
 
 ```sh
-dh pq create prices --script-path /queries/prices.py --language Python \
+dh pq create prices --git-script-path queries/prices.py --language Python \
   --server analytics --heap-size-gb 8
 dh pq modify prices --json '{"heapSize":16,"enabled":false}'
 dh pq start prices --restart --wait-until STARTED
@@ -259,7 +248,6 @@ dh pq delete 123 --force
 | `pq_unsupported` | 5 | Community or server lacks the requested operation or state. |
 | `pq_failed` | 5 | Request, wait, or configuration conflict failed; include server reason. |
 | `exec_failed` | 5 | Script failed; include traceback and partial changes. |
-| `output_too_large` | 5 | Serialized result exceeds the byte cap; narrow it or change `--max-bytes`. |
 
 Existing authentication, network, and output errors retain their codes.
 Mutation failures distinguish rejection from unknown outcome and warn against
@@ -301,7 +289,7 @@ parsing and lifecycle.
 | # | PR | Contents | ~Lines |
 | --- | --- | --- | --- |
 | 1 | Documentation | User-facing PQ and collection behavior, examples, and constraints. | 300 |
-| 2 | Collection shaping | Field vocabulary, parser, ordering, projection, preview, JSON records, shared human table rendering, byte cap, tests. | 800 |
+| 2 | Collection shaping | Field vocabulary, parser, ordering, projection, preview, JSON records, shared human table rendering, tests. | 800 |
 | 3 | PQ discovery | Enterprise list/detail/use, per-profile selection, tests/docs. | 800 |
 | 4 | PQ create | Server defaults, settings input, create, tests/docs. | 800 |
 | 5 | PQ modify | Sparse overlay, scheduling controls, conflicts, tests/docs. | 800 |
@@ -325,9 +313,11 @@ parsing and lifecycle.
 - [x] (PR 1) Documentation covers PQ behavior and examples as the implementation
   contract.
 - [ ] (PR 2) Filter grammar, typed fields, sort and reverse order, projection,
-  pruning, row-selection modes and conflicts, negative and omitted viewport
-  endpoints, record JSON, shared table rendering, byte caps, and partial
-  results have tests, including zero rows and an unfit empty result.
+  row-selection modes and conflicts, negative and omitted viewport endpoints,
+  record JSON, and shared table rendering have tests, including zero rows.
+  Test case-sensitive exact, prefix, suffix, and substring wildcard matches,
+  case-insensitive `:` substring matching, boolean and enum filters, lowercase
+  `null`, and multi-key descending sorts with redundant whitespace.
 - [ ] (PR 3) Initial discovery, list/detail/use, selection per profile, stale
   targets, numeric names and serials, names starting with `name:`, permissions,
   and record JSON with omission metadata and selected indexes are covered,

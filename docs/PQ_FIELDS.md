@@ -20,7 +20,7 @@ precedence and replacement behavior.
 | `--server <name>` | `dbServerName` | Enterprise server pool. |
 | `--engine <name>` | `workerKind` | Worker engine. |
 | `--language <language>` | `scriptLanguage` | `Python` or `Groovy`, case-insensitive. |
-| `--git-script-path <path>` / `--script-path <path>` | `scriptPath` | Server repository script path. |
+| `--git-script-path <path>` | `scriptPath` | Server repository script path. |
 | `--script-body <code>` | `scriptCode` | Inline script. |
 | `--script-body-path <path>` | `scriptCode` | Local script file, or `-` for stdin. |
 | `--heap-size-gb <n>` | `heapSize` | Heap size in GB. |

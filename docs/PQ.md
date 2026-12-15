@@ -81,11 +81,11 @@ JVM arguments, and scripts. JSON writes to stdout. Warnings write to stderr.
 ## Collection shaping
 
 PQ lists support the shared [collection shaping](COLLECTIONS.md) contract.
-`--fields` and `--prune-empty` also apply to `detail`.
+`--fields` also applies to `detail`.
 
 ```sh
-dh pq --sort name --fields status,serial,name,owner --preview 2 --field-limit 2
-dh pq -o json --sort name --fields status,serial,name,owner --preview 2 --field-limit 2
+dh pq --sort name --fields status,serial,name,owner --preview 2 --field-preview 2
+dh pq -o json --sort name --fields status,serial,name,owner --preview 2 --field-preview 2
 ```
 
 PQ lists omit column metadata and always include `selected_index`. It identifies
@@ -119,8 +119,7 @@ updates, unknown or read-only fields, and supported server-version conflicts.
 
 `--script-body` supplies inline code; `--script-body-path` reads a local file
 or `-` for stdin and stores its contents. `--git-script-path` references a
-path in the server's script repository; `--script-path` is its alias. Supply
-only one script source.
+path in the server's script repository. Supply only one script source.
 
 `--schedule` and `--auto-delete-timeout` are mutually exclusive. The latter
 installs a temporary scheduler with the specified idle timeout in seconds;
@@ -200,6 +199,5 @@ diagnostics, and type-specific fields.
 | `pq_unsupported` | 5 | The server lacks the requested operation or state. |
 | `pq_failed` | 5 | A request, wait, or configuration conflict failed. |
 | `exec_failed` | 5 | A script failed. |
-| `output_too_large` | 5 | Serialized output exceeds the byte limit. |
 
 Existing authentication, network, and output errors retain their codes.
