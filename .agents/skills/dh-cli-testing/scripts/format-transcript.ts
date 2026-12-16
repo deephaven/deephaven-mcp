@@ -6,15 +6,17 @@ interface Output {
   format: OutputFormat;
 }
 
-interface TranscriptCase {
+interface ExecutedCase {
   title: string;
-  outcome: Outcome;
+  outcome: Exclude<Outcome, "SKIPPED">;
   command: string;
   runnerCommand?: string;
   exit: number | null;
   stdout?: Output;
   stderr?: Output;
 }
+
+type TranscriptCase = ExecutedCase | { title: string; outcome: "SKIPPED" };
 
 function record(value: unknown, name: string): Record<string, unknown> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
@@ -59,6 +61,19 @@ function parseCase(value: unknown): TranscriptCase {
   ) {
     throw new Error("outcome must be PASS, FAIL, BLOCKED, or SKIPPED");
   }
+  const title = nonemptyLine(obj.title, "title");
+  if (obj.outcome === "SKIPPED") {
+    if (
+      obj.command !== undefined ||
+      obj.runnerCommand !== undefined ||
+      (obj.exit !== undefined && obj.exit !== null) ||
+      obj.stdout !== undefined ||
+      obj.stderr !== undefined
+    ) {
+      throw new Error("skipped cases cannot have commands, exits, or output");
+    }
+    return { title, outcome: "SKIPPED" };
+  }
   if (
     obj.exit !== null &&
     (typeof obj.exit !== "number" || !Number.isInteger(obj.exit))
@@ -66,7 +81,7 @@ function parseCase(value: unknown): TranscriptCase {
     throw new Error("exit must be an integer or null for unknown");
   }
   return {
-    title: nonemptyLine(obj.title, "title"),
+    title,
     outcome: obj.outcome,
     command: nonemptyCommand(obj.command, "command"),
     runnerCommand:
@@ -135,6 +150,9 @@ function formatCase(test: TranscriptCase): string {
     BLOCKED: "⚠️",
     SKIPPED: "⚠️",
   };
+  if (test.outcome === "SKIPPED") {
+    return `### ${symbols.SKIPPED} SKIPPED — ${test.title}\n`;
+  }
   let exit = "";
   if (test.exit === null) exit = " (exit status unknown)";
   else if (test.exit !== 0) exit = ` (exit ${test.exit})`;
@@ -150,19 +168,30 @@ function formatCase(test: TranscriptCase): string {
   const hasStderr = test.stderr !== undefined && test.stderr.text.length > 0;
   const outputs: string[] = [];
   if (hasStdout && test.stdout) {
-    if (hasStderr) outputs.push("**stdout**");
+    const missingNewline =
+      test.stdout.format === "text" && !test.stdout.text.endsWith("\n");
+    if (missingNewline) outputs.push("**stdout** (no final newline)");
+    else if (hasStderr) outputs.push("**stdout**");
     outputs.push(formatOutput(test.stdout));
   }
   if (hasStderr && test.stderr) {
-    outputs.push("⚠️ **stderr**", formatOutput(test.stderr));
+    const missingNewline =
+      test.stderr.format === "text" && !test.stderr.text.endsWith("\n");
+    outputs.push(
+      `⚠️ **stderr**${missingNewline ? " (no final newline)" : ""}`,
+      formatOutput(test.stderr),
+    );
   }
   if (outputs.length) {
     sections.push(
       outputs
         .join("\n\n")
-        .split("\n")
-        .map((line) => (line ? `> ${line}` : ">"))
-        .join("\n"),
+        .split(/(\r\n|\r|\n)/)
+        .map((part, index) => {
+          if (index % 2 !== 0) return part;
+          return part ? `> ${part}` : ">";
+        })
+        .join(""),
     );
   }
   return `${sections.join("\n\n")}\n`;

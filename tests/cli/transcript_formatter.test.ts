@@ -76,6 +76,55 @@ test("formats a stderr-only case without an empty stdout block", () => {
   );
 });
 
+test("records skipped cases without implying that a command ran", () => {
+  const skipped = format({ title: "Needs a server", outcome: "SKIPPED" });
+  expect(skipped.exit).toBe(0);
+  expect(skipped.stdout).toBe("### ⚠️ SKIPPED — Needs a server\n");
+
+  const contradictory = format({
+    title: "Needs a server",
+    outcome: "SKIPPED",
+    command: "dh console",
+    exit: null,
+  });
+  expect(contradictory.exit).toBe(1);
+  expect(contradictory.stdout).toBe("");
+  expect(contradictory.stderr).toContain("skipped cases cannot have");
+});
+
+test("distinguishes text output with and without a final newline", () => {
+  const result = format({
+    title: "Text output",
+    outcome: "PASS",
+    command: "dh",
+    exit: 0,
+    stdout: { format: "text", text: "hello" },
+    stderr: { format: "text", text: "warning\n" },
+  });
+  expect(result.stdout).toContain("> **stdout** (no final newline)");
+  expect(result.stdout).toContain("> ⚠️ **stderr**\n");
+  const stderr = format({
+    title: "Error",
+    outcome: "FAIL",
+    command: "dh",
+    exit: 1,
+    stderr: { format: "text", text: "error" },
+  });
+  expect(stderr.stdout).toContain("> ⚠️ **stderr** (no final newline)");
+});
+
+test("keeps carriage-return output inside the blockquote", () => {
+  const result = format({
+    title: "Progress",
+    outcome: "PASS",
+    command: "dh",
+    exit: 0,
+    stdout: { format: "text", text: "Working\rDone\r\nNext\n" },
+  });
+  expect(result.exit).toBe(0);
+  expect(result.stdout).toContain("> Working\r> Done\r\n> Next\n> ```");
+});
+
 test("handles empty streams, unknown exit, and embedded Markdown fences", () => {
   const result = format({
     title: "Interrupted",

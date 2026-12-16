@@ -25,7 +25,14 @@ does and does not establish.
    changes without recording their contents. Record a PR/base reference if
    applicable. If the requested code is not present, ask before changing
    checkout; otherwise report that testing it is blocked.
-3. Use the source checkout under test by default: `bun run dev -- <args>`.
+3. Before executing any checkout code, including profile discovery, tests, or
+   build scripts, establish that the checkout is trusted for execution. If it
+   is untrusted or trust is unclear, use an isolated environment with a
+   disposable, least-privilege test profile and no access to host secrets. Ask
+   if trust or isolation is unclear; if neither a trusted checkout nor suitable
+   isolation is available, mark verification blocked without running the code.
+   Selecting a profile or checking out a PR does not establish trust.
+   Use the source checkout under test by default: `bun run dev -- <args>`.
    Check the actual invocation and CLI help; do not assume an installed `dh`
    represents the checkout. If a compiled or installed binary is specifically
    under test, record its path, version, provenance, and how it relates to the
@@ -46,9 +53,15 @@ does and does not establish.
    is unclear. Do not create, modify, migrate, or log out a profile as setup.
 5. Verify the selected saved profile with
    `auth status --profile <profile> -o json --no-prompt`. Confirm that the
-   returned profile and target match the selection. A failed, expired, or
-   mismatched profile blocks live tests; ask the user to resolve it. Do not
-   accept environment-only authentication as a configured profile. Use
+   returned profile and target match the selection. When testing `auth status`
+   or an expected authentication rejection, independently confirm the saved
+   profile and target, for example with a trusted baseline CLI against the same
+   profile store. Record the status response as test evidence, including an
+   unexpected failure, rather than assuming the profile is broken. If the
+   baseline is unavailable, report the cause as undetermined; block dependent
+   tests that need working authentication. For other workflows, a failed,
+   expired, or mismatched profile blocks live tests; ask the user to resolve it.
+   Do not accept environment-only authentication as a configured profile. Use
    `--profile <profile>` explicitly on every target CLI invocation except
    discovery or a case specifically testing profile selection. Do not change
    the default profile to select it.
@@ -160,7 +173,9 @@ JSON
 ```
 
 Provide the actual command and optional runner echo without `$`; `exit` is the
-observed integer status or `null` if unknown. Use `stdout` and/or `stderr`
+observed integer status or `null` if unknown. For a skipped case, provide only
+its `title` and `outcome: "SKIPPED"`; explain why it was skipped in the report.
+Use `stdout` and/or `stderr`
 objects with `text` and `format` (`json` or `text`); use `text` when JSON
 whitespace is significant. Omit a stream only when it was observed empty; if
 output was unavailable or incomplete, explain that separately in the report.
