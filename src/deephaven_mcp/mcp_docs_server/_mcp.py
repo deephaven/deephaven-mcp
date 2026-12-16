@@ -4,7 +4,7 @@ Deephaven MCP Docs Tools Module.
 This module defines the MCP (Model Context Protocol) server and tools for the Deephaven documentation assistant, powered by Inkeep LLM APIs. It provides a production-ready, agentic interface for documentation Q&A with comprehensive error handling and structured responses optimized for AI agent consumption.
 
 Architecture:
-    - FastMCP server with health check endpoint (/health)
+    - MCP server with health check endpoint (/health)
     - Per-request OpenAI client creation for connection stability
     - Structured error responses with consistent success/error format
     - Context-aware documentation responses with version and language support
@@ -18,11 +18,11 @@ Key Features:
 
 Environment Variables:
     INKEEP_API_KEY: The API key for authenticating with the Inkeep-powered LLM API. Must be set in the environment.
-    MCP_DOCS_HOST: The host to bind the FastMCP server to. Defaults to 127.0.0.1 (localhost). Set to 0.0.0.0 for external access.
-    MCP_DOCS_PORT: The port to bind the FastMCP server to. Defaults to 8001. Falls back to PORT for Cloud Run compatibility.
+    MCP_DOCS_HOST: The host to bind the MCP server to. Defaults to 127.0.0.1 (localhost). Set to 0.0.0.0 for external access.
+    MCP_DOCS_PORT: The port to bind the MCP server to. Defaults to 8001. Falls back to PORT for Cloud Run compatibility.
 
 Server:
-    - mcp_server (FastMCP): The MCP server instance exposing all registered tools.
+    - mcp_server (MCPServer): The MCP server instance exposing all registered tools.
 
 MCP Tools (AI Agent Interface):
     - docs_chat: Asynchronous documentation Q&A tool with context-aware responses.
@@ -80,7 +80,7 @@ from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
 
 import anyio
-from mcp.server.fastmcp import Context, FastMCP
+from mcp.server.mcpserver import Context, MCPServer
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
@@ -115,13 +115,13 @@ Raises:
 
 mcp_docs_host: str = env_str("MCP_DOCS_HOST", "127.0.0.1")
 """
-str: The host to bind the FastMCP server to. Defaults to 127.0.0.1 (localhost).
+str: The host to bind the MCP server to. Defaults to 127.0.0.1 (localhost).
 Set MCP_DOCS_HOST to '0.0.0.0' for external access, or another interface as needed.
 """
 
 mcp_docs_port: int = env_int("MCP_DOCS_PORT", env_int("PORT", 8001))
 """
-int: The port to bind the FastMCP server to. Defaults to 8001.
+int: The port to bind the MCP server to. Defaults to 8001.
 Uses MCP_DOCS_PORT if set, otherwise falls back to PORT (for Cloud Run compatibility).
 """
 
@@ -260,9 +260,9 @@ def _log_docs_chat_generic_exception(exc: Exception, elapsed: float) -> None:
 
 
 @asynccontextmanager
-async def app_lifespan(server: FastMCP) -> AsyncIterator[dict[str, object]]:
+async def app_lifespan(server: MCPServer) -> AsyncIterator[dict[str, object]]:
     """
-    Async context manager for the FastMCP docs server application lifespan.
+    Async context manager for the MCPServer docs server application lifespan.
 
     This function manages the complete startup and shutdown lifecycle of the MCP docs server
     with comprehensive diagnostic logging and resource monitoring. The implementation uses
@@ -282,8 +282,8 @@ async def app_lifespan(server: FastMCP) -> AsyncIterator[dict[str, object]]:
         - Enhanced exception logging with traceback information
 
     Args:
-        server (FastMCP): The FastMCP server instance being managed. This argument
-                          is required by the FastMCP lifespan protocol but is not
+        server (MCPServer): The MCP server instance being managed. This argument
+                          is required by the MCPServer lifespan protocol but is not
                           used directly by this function.
 
     Yields:
@@ -299,13 +299,13 @@ async def app_lifespan(server: FastMCP) -> AsyncIterator[dict[str, object]]:
                             at ERROR with full diagnostics before re-raising.
 
     Note:
-        This function is automatically called by FastMCP during server startup and shutdown.
+        This function is automatically called by MCPServer during server startup and shutdown.
         The per-request client strategy prevents resource leaks and connection pool issues
         that could cause server instability during sustained high-volume operations.
         All diagnostic logging uses structured log messages for easy parsing and monitoring.
 
     Example:
-        >>> mcp_server = FastMCP("server-name", lifespan=app_lifespan)
+        >>> mcp_server = MCPServer("server-name", lifespan=app_lifespan)
         >>> # The lifespan manager automatically handles startup/shutdown with diagnostics
     """
     _LOGGER.info("[mcp_docs_server:app_lifespan] MCP docs server starting up")
@@ -399,15 +399,12 @@ async def app_lifespan(server: FastMCP) -> AsyncIterator[dict[str, object]]:
         _LOGGER.info("[mcp_docs_server:app_lifespan] MCP docs server shutting down")
 
 
-mcp_server = FastMCP(
+mcp_server = MCPServer(
     "deephaven-mcp-docs",
-    host=mcp_docs_host,
-    port=mcp_docs_port,
     lifespan=app_lifespan,
-    stateless_http=True,
 )
 """
-FastMCP: The primary server instance for the Deephaven MCP documentation tools.
+MCPServer: The primary server instance for the Deephaven MCP documentation tools.
 
 This server exposes all MCP tools and endpoints for AI agent consumption with
 comprehensive diagnostic capabilities and production-ready error handling.

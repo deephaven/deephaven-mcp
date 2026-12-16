@@ -1,6 +1,6 @@
-"""FastMCP instance construction for the systems server.
+"""MCPServer instance construction for the systems server.
 
-Builds the FastMCP instance used by both transports: the per-session lifespan
+Builds the MCPServer instance used by both transports: the per-session lifespan
 (from :func:`._lifespan.make_lifespan`), every MCP tool module, and the
 ``/health`` route.
 """
@@ -9,7 +9,7 @@ from __future__ import annotations
 
 import logging
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 from starlette.requests import Request
 from starlette.responses import JSONResponse
 
@@ -31,7 +31,7 @@ _LOGGER = logging.getLogger(__name__)
 __all__ = ["build_fastmcp"]
 
 
-def _register_tools(server: FastMCP[LifespanContext]) -> None:
+def _register_tools(server: MCPServer[LifespanContext]) -> None:
     """Register every MCP tool on the multiplexed systems server.
 
     Every tool module registers unconditionally, regardless of which
@@ -41,7 +41,7 @@ def _register_tools(server: FastMCP[LifespanContext]) -> None:
     configured" error).
 
     Args:
-        server (FastMCP[LifespanContext]): The FastMCP instance to register
+        server (MCPServer[LifespanContext]): The MCPServer instance to register
             tool modules on.
     """
     session.register_tools(server)
@@ -56,7 +56,7 @@ def _register_tools(server: FastMCP[LifespanContext]) -> None:
     )
 
 
-def _register_health_endpoint(server: FastMCP[LifespanContext]) -> None:
+def _register_health_endpoint(server: MCPServer[LifespanContext]) -> None:
     """Register the ``/health`` liveness/readiness route on ``server``.
 
     The route is registered for both transports but is only ever
@@ -65,7 +65,7 @@ def _register_health_endpoint(server: FastMCP[LifespanContext]) -> None:
     need to share the PSK.
 
     Args:
-        server (FastMCP[LifespanContext]): The FastMCP instance whose
+        server (MCPServer[LifespanContext]): The MCPServer instance whose
             ASGI app will own the route.
     """
 
@@ -82,11 +82,11 @@ def build_fastmcp(
     server_name: str,
     *,
     holder: ProcessResources,
-) -> FastMCP[LifespanContext]:
-    """Build the FastMCP instance with lifespan + tools + health route.
+) -> MCPServer[LifespanContext]:
+    """Build the MCPServer instance with lifespan + tools + health route.
 
     Args:
-        server_name (str): The FastMCP server name advertised in MCP
+        server_name (str): The MCP server name advertised in MCP
             handshakes; sourced from ``ServerConfig.server_name``.
         holder (ProcessResources): Holder read by the per-session lifespan
             from :func:`._lifespan.make_lifespan`. The caller must wrap the
@@ -94,16 +94,16 @@ def build_fastmcp(
             same holder) so the context is populated before serving begins.
 
     Returns:
-        FastMCP[LifespanContext]: The fully wired MCP server.
+        MCPServer[LifespanContext]: The fully wired MCP server.
     """
-    server: FastMCP[LifespanContext] = FastMCP(
+    server: MCPServer[LifespanContext] = MCPServer(
         name=server_name,
         lifespan=make_lifespan(holder),
     )
     _register_tools(server)
     _register_health_endpoint(server)
     _LOGGER.debug(
-        f"[mcp_systems_server._fastmcp:build_fastmcp] Built FastMCP instance "
+        f"[mcp_systems_server._fastmcp:build_fastmcp] Built MCPServer instance "
         f"name={server_name!r}"
     )
     return server

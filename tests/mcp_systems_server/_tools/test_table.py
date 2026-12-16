@@ -684,11 +684,11 @@ async def test_session_table_data_table_not_found():
 
 def test_register_tools_registers_table_tools():
     """register_tools() registers all table tools."""
-    from mcp.server.fastmcp import FastMCP
+    from mcp.server.mcpserver import MCPServer
 
     from deephaven_mcp.mcp_systems_server._tools.table import register_tools
 
-    server = FastMCP("test-table-server")
+    server = MCPServer("test-table-server")
     register_tools(server)
     tools = server._tool_manager._tools
     assert "session_table_schema" in tools

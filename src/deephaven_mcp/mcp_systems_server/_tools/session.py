@@ -11,7 +11,7 @@ import logging
 import time
 from collections.abc import Awaitable, Callable
 
-from mcp.server.fastmcp import Context, FastMCP
+from mcp.server.mcpserver import Context, MCPServer
 
 from deephaven_mcp import queries
 from deephaven_mcp.client import BaseSession
@@ -105,7 +105,7 @@ async def sessions_list(
     type: str | None = None,
     system: str | None = None,
     origin: str | None = None,
-) -> dict:
+) -> dict[str, object]:
     """MCP Tool: List sessions with basic metadata.
 
     Returns basic information about available sessions (community and
@@ -433,7 +433,7 @@ async def _get_session_versions(
 
 async def session_details(
     context: Context, id: str, attempt_to_connect: bool = False
-) -> dict:
+) -> dict[str, object]:
     """MCP Tool: Get detailed information about a specific session.
 
     Returns comprehensive status and configuration information for a specific session,
@@ -616,7 +616,7 @@ async def session_details(
         return {"success": False, "error": str(e), "isError": True}
 
 
-async def list_systems(context: Context) -> dict:
+async def list_systems(context: Context) -> dict[str, object]:
     """MCP Tool: List every Deephaven system the server is configured to serve.
 
     Returns a discovery list of every Community session and Enterprise
@@ -662,8 +662,8 @@ async def list_systems(context: Context) -> dict:
     return {"success": True, "systems": systems}
 
 
-def register_tools(server: FastMCP) -> None:
-    """Register all session listing/details tools with the given FastMCP server.
+def register_tools(server: MCPServer) -> None:
+    """Register all session listing/details tools with the given MCP server.
 
     Tools registered:
         - ``list_systems``: discovery — every configured system.
@@ -671,7 +671,7 @@ def register_tools(server: FastMCP) -> None:
         - ``session_details``: details for a single session id.
 
     Args:
-        server (FastMCP): The server to register tools with.
+        server (MCPServer): The server to register tools with.
     """
     server.tool()(list_systems)
     server.tool()(sessions_list)

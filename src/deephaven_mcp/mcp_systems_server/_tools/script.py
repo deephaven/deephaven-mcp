@@ -11,7 +11,7 @@ import logging
 from typing import Annotated
 
 import aiofiles
-from mcp.server.fastmcp import Context, FastMCP
+from mcp.server.mcpserver import Context, MCPServer
 from pydantic import Field
 
 from deephaven_mcp import queries
@@ -30,7 +30,7 @@ async def session_script_run(
     script: str | None = None,
     script_path: str | None = None,
     timeout_seconds: Annotated[float | None, Field(gt=0)] = None,
-) -> dict:
+) -> dict[str, object]:
     r"""
     MCP Tool: Execute a script on a specified Deephaven session.
 
@@ -183,7 +183,7 @@ async def session_script_run(
     return result
 
 
-async def session_pip_list(context: Context, id: str) -> dict:
+async def session_pip_list(context: Context, id: str) -> dict[str, object]:
     """MCP Tool: Retrieve installed pip packages as a TABULAR LIST from a Deephaven session.
 
     **Returns**: Package information formatted as TABULAR DATA with columns for package name and version.
@@ -291,13 +291,13 @@ async def session_pip_list(context: Context, id: str) -> dict:
     return result
 
 
-def register_tools(server: FastMCP) -> None:
-    """Register all script execution tools with the given FastMCP server.
+def register_tools(server: MCPServer) -> None:
+    """Register all script execution tools with the given MCP server.
 
     These tools are shared between the DHE and DHC servers.
 
     Args:
-        server (FastMCP): The server to register tools with.
+        server (MCPServer): The server to register tools with.
     """
     server.tool()(session_script_run)
     server.tool()(session_pip_list)

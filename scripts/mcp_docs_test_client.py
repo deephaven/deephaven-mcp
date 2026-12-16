@@ -109,8 +109,10 @@ async def main():
                     headers={"Authorization": f"Bearer {args.token}"}
                 )
             )
-        read, write, _get_session_id = await stack.enter_async_context(
-            streamable_http_client(args.url, http_client=http_client)
+        read, write = await stack.enter_async_context(
+            streamable_http_client(
+                args.url, http_client=http_client, max_sse_event_size=None
+            )
         )
         session = await stack.enter_async_context(ClientSession(read, write))
 

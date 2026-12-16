@@ -10,7 +10,7 @@ These tools work with both Community and Enterprise sessions.
 
 import logging
 
-from mcp.server.fastmcp import Context, FastMCP
+from mcp.server.mcpserver import Context, MCPServer
 
 from deephaven_mcp import queries
 from deephaven_mcp._exception_utils import exception_summary
@@ -27,7 +27,9 @@ from deephaven_mcp.mcp_systems_server._tools.shared import (
 _LOGGER = logging.getLogger(__name__)
 
 
-async def session_table_schema(context: Context, id: str, table_name: str) -> dict:
+async def session_table_schema(
+    context: Context, id: str, table_name: str
+) -> dict[str, object]:
     """MCP Tool: Retrieve the schema of one table in a Deephaven session.
 
     Returns the column definitions for a single named table. Deliberately
@@ -112,7 +114,7 @@ async def session_table_schema(context: Context, id: str, table_name: str) -> di
         )
 
 
-async def session_tables_list(context: Context, id: str) -> dict:
+async def session_tables_list(context: Context, id: str) -> dict[str, object]:
     """MCP Tool: Retrieve the names of all tables in a Deephaven session.
 
     Returns a simple list of table names without schemas or metadata. This is a
@@ -213,7 +215,7 @@ async def session_table_data(
     max_rows: int | None = 1000,
     head: bool = True,
     format: TableFormat = "optimize-rendering",
-) -> dict:
+) -> dict[str, object]:
     r"""
     MCP Tool: Retrieve TABULAR DATA from a specified Deephaven session table.
 
@@ -431,13 +433,13 @@ async def session_table_data(
     return result
 
 
-def register_tools(server: FastMCP) -> None:
-    """Register all table operation tools with the given FastMCP server.
+def register_tools(server: MCPServer) -> None:
+    """Register all table operation tools with the given MCP server.
 
     These tools are shared between the DHE and DHC servers.
 
     Args:
-        server (FastMCP): The server to register tools with.
+        server (MCPServer): The server to register tools with.
     """
     server.tool()(session_table_schema)
     server.tool()(session_tables_list)

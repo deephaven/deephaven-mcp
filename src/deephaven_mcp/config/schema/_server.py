@@ -4,7 +4,7 @@ Defines the :class:`ServerConfig` Pydantic model that owns the
 optional top-level ``server.json`` file under the MCP configuration
 directory. The model carries every operator-tunable knob for the
 systems-server process: HTTP transport selection, bind address and
-port, the FastMCP server name advertised in the handshake, and the
+port, the MCP server name advertised in the handshake, and the
 PSK that gates HTTP transport. Secret fields are redacted in
 ``model_dump(context={"redact": True})``. Env-var or file
 indirection in the source JSON is resolved at file-load time by
@@ -121,7 +121,7 @@ class ServerConfig(RedactableSchema):
     daemon registry so the CLI can discover it."""
 
     server_name: str = "deephaven-mcp-systems"
-    """The FastMCP server name advertised in MCP handshakes. Visible
+    """The MCP server name advertised in MCP handshakes. Visible
     to clients as the server's identity string; rarely needs
     overriding outside of multi-server testbeds."""
 

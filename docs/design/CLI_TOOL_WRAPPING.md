@@ -232,7 +232,7 @@ The binding is emitted in the `agents` manifest (`wraps`) so
 
 **Automated guard.** [`tests/cli/test_tool_wrapper_drift.py`](../../tests/cli/test_tool_wrapper_drift.py) builds every
 tool's JSON schema in-process (registering the `_tools` modules on a
-throwaway `FastMCP`), walks the live click tree for wrapper bindings,
+throwaway `MCPServer`), walks the live click tree for wrapper bindings,
 and asserts per wrapper:
 
 - *Drift:* every **required** tool parameter is a declared flag/argument

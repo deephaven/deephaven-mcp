@@ -2889,9 +2889,9 @@ def test_resolve_session_parameters_zero_values():
 def test_register_tools_registers_all_enterprise_tools():
     """register_tools() registers every Enterprise session tool, including the
     always-available enterprise_systems_status."""
-    from mcp.server.fastmcp import FastMCP
+    from mcp.server.mcpserver import MCPServer
 
-    server = FastMCP("test-enterprise-server")
+    server = MCPServer("test-enterprise-server")
     register_tools(server)
     tools = server._tool_manager._tools
     assert set(tools) == {
@@ -2999,14 +2999,14 @@ async def test_session_enterprise_create_input_schema_advertises_programming_lan
     agents lose the vocabulary from the tool schema and uncanonical
     values flow verbatim to the controller's ``scriptLanguage`` field.
     """
-    from mcp.server.fastmcp import FastMCP
+    from mcp.server.mcpserver import MCPServer
 
-    server = FastMCP("test-enterprise-server")
+    server = MCPServer("test-enterprise-server")
     register_tools(server)
     (tool,) = [
         t for t in await server.list_tools() if t.name == "session_enterprise_create"
     ]
-    props = tool.inputSchema["properties"]
+    props = tool.input_schema["properties"]
 
     language_variants = props["programming_language"]["anyOf"]
     assert {"enum": ["Python", "Groovy"], "type": "string"} in language_variants

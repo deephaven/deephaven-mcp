@@ -33,7 +33,7 @@ from deephaven_enterprise.proto.table_definition_pb2 import (
     ColumnDefinitionMessage,
     TableDefinitionMessage,
 )
-from mcp.server.fastmcp import Context, FastMCP
+from mcp.server.mcpserver import Context, MCPServer
 from pydantic import Field
 
 from deephaven_mcp._exception_utils import exception_summary
@@ -820,7 +820,7 @@ async def pq_name_to_id(
     context: Context,
     system: str,
     pq_name: str,
-) -> dict:
+) -> dict[str, object]:
     """MCP Tool: Convert PQ name to id format.
 
     Looks up a persistent query by name and returns its id (the canonical
@@ -928,7 +928,7 @@ async def pq_name_to_id(
 async def pq_list(
     context: Context,
     system: str,
-) -> dict:
+) -> dict[str, object]:
     """MCP Tool: List all persistent queries (PQs) on an enterprise system.
 
     Returns a summary list of all persistent queries managed by the specified enterprise
@@ -1068,7 +1068,7 @@ async def pq_list(
 async def pq_details(
     context: Context,
     id: str,
-) -> dict:
+) -> dict[str, object]:
     r"""MCP Tool: Get detailed information about a persistent query.
 
     Retrieves comprehensive details about a specific PQ including its full
@@ -1368,7 +1368,7 @@ async def pq_create(
     viewer_groups: list[str] | None = None,
     restart_users: str | None = None,
     owner: str | None = None,
-) -> dict:
+) -> dict[str, object]:
     """MCP Tool: Create a new persistent query on an enterprise system.
 
     Creates a PQ configuration and adds it to the controller.
@@ -1646,7 +1646,7 @@ async def pq_delete(
     context: Context,
     id: str | list[str],
     max_concurrent: Annotated[int | None, Field(gt=0)] = None,
-) -> dict:
+) -> dict[str, object]:
     """MCP Tool: Delete one or more persistent queries.
 
     Permanently removes one or more PQs from the controller. If any PQ is running,
@@ -1871,7 +1871,7 @@ async def pq_modify(
     viewer_groups: list[str] | None = None,
     restart_users: str | None = None,
     owner: str | None = None,
-) -> dict:
+) -> dict[str, object]:
     """MCP Tool: Modify an existing persistent query configuration.
 
     Updates a PQ's configuration by merging provided parameters with the current config.
@@ -2233,7 +2233,7 @@ async def pq_start(
     id: str | list[str],
     wait: bool = True,
     max_concurrent: Annotated[int | None, Field(gt=0)] = None,
-) -> dict:
+) -> dict[str, object]:
     """MCP Tool: Start one or more persistent queries.
 
     Starts one or more stopped or newly created PQs and, by default, waits for each
@@ -2436,7 +2436,7 @@ async def pq_stop(
     id: str | list[str],
     wait: bool = True,
     max_concurrent: Annotated[int | None, Field(gt=0)] = None,
-) -> dict:
+) -> dict[str, object]:
     """MCP Tool: Stop one or more running persistent queries.
 
     Stops one or more running PQs and, by default, waits for each to stop.
@@ -2666,7 +2666,7 @@ async def pq_restart(
     id: str | list[str],
     wait: bool = True,
     max_concurrent: Annotated[int | None, Field(gt=0)] = None,
-) -> dict:
+) -> dict[str, object]:
     """MCP Tool: Restart one or more persistent queries.
 
     Restarts PQs using their original configurations, stopping them first if currently running.
@@ -2911,14 +2911,14 @@ async def pq_restart(
     return result
 
 
-def register_tools(server: FastMCP) -> None:
-    """Register all persistent query (PQ) tools with the given FastMCP server.
+def register_tools(server: MCPServer) -> None:
+    """Register all persistent query (PQ) tools with the given MCP server.
 
     These tools are specific to the DHE server and should NOT be registered
     on the DHC server.
 
     Args:
-        server (FastMCP): The server to register tools with.
+        server (MCPServer): The server to register tools with.
     """
     server.tool()(pq_name_to_id)
     server.tool()(pq_list)

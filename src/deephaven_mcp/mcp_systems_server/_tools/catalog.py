@@ -14,7 +14,7 @@ that system — not to the MCP caller, so every caller sees the same listing.
 
 import logging
 
-from mcp.server.fastmcp import Context, FastMCP
+from mcp.server.mcpserver import Context, MCPServer
 
 from deephaven_mcp import queries
 from deephaven_mcp._exception_utils import describe_exception
@@ -62,7 +62,7 @@ async def catalog_tables_list(
     system: str,
     max_rows: int | None = 10000,
     filters: list[str] | None = None,
-) -> dict:
+) -> dict[str, object]:
     """MCP Tool: List the tables in a Deephaven Enterprise (Core+) catalog.
 
     **Returns**: A lean discovery list — one ``{"namespace", "table_name"}``
@@ -223,7 +223,7 @@ async def catalog_namespaces_list(
     system: str,
     max_rows: int | None = 1000,
     filters: list[str] | None = None,
-) -> dict:
+) -> dict[str, object]:
     """MCP Tool: List the distinct namespaces in a Deephaven Enterprise (Core+) catalog.
 
     **Returns**: A plain sorted list of namespace name strings in the 'namespaces' key.
@@ -362,14 +362,14 @@ async def catalog_namespaces_list(
         return _catalog_failure_error("catalog_namespaces_list", system, e)
 
 
-def register_tools(server: FastMCP) -> None:
-    """Register all catalog tools with the given FastMCP server.
+def register_tools(server: MCPServer) -> None:
+    """Register all catalog tools with the given MCP server.
 
     These tools are specific to the DHE server and should NOT be registered
     on the DHC server.
 
     Args:
-        server (FastMCP): The server to register tools with.
+        server (MCPServer): The server to register tools with.
     """
     server.tool()(catalog_tables_list)
     server.tool()(catalog_namespaces_list)

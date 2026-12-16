@@ -223,7 +223,7 @@ def test_main_http_path_calls_run_http_with_cli_overrides(_mute_logging_setup):
     """``main`` builds a default-mode plan from CLI flags and runs it.
 
     With the plan-then-run refactor, ``main`` no longer constructs a
-    FastMCP server itself for the HTTP path; the default-mode planner
+    MCP server itself for the HTTP path; the default-mode planner
     resolves CLI flags into an :class:`_HttpRun` and the unified
     runner builds the server from the plan. The patched ``_run_http``
     therefore receives a single positional plan argument, which we

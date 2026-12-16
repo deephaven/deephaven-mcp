@@ -185,7 +185,7 @@ corresponding JSON value when supplied.
 | `transport`       | `"stdio"` \| `"http"`      | `"stdio"`                | Default transport. Overridden by `--transport`.                                            |
 | `host`            | str                        | `"127.0.0.1"`            | HTTP bind address (must be loopback). Overridden by `--host`.                              |
 | `port`            | int (1–65535)              | `8000`                   | HTTP TCP port. Overridden by `--port`.                                                     |
-| `server_name`     | str                        | `"deephaven-mcp-systems"`| FastMCP server name advertised in MCP handshakes.                                          |
+| `server_name`     | str                        | `"deephaven-mcp-systems"`| MCP server name advertised in MCP handshakes.                                              |
 | `psk`             | string (secret)            | `null`                   | PSK required by the HTTP transport (omit for stdio). Overridden by `--psk`.                |
 
 Community- and enterprise-side timeouts live alongside the other

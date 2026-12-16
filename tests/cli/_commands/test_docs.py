@@ -334,7 +334,7 @@ def test_docs_client_reads_url_and_timeout_from_config(tmp_path: Path) -> None:
     rt = make_runtime(tmp_path)
     client = docs_mod._docs_client(rt)
     assert client._url == _DOCS_URL  # noqa: SLF001
-    assert client._timeout.total_seconds() == 120  # noqa: SLF001
+    assert client._timeout == 120  # noqa: SLF001
     assert client._headers == {}  # noqa: SLF001
     assert (  # noqa: SLF001
         client._timeout_setting == "cli.docs.timeouts.request_seconds"

@@ -22,15 +22,13 @@ __all__ = ["McpClient", "McpClientError", "McpRequestTimeoutError"]
 import asyncio
 import logging
 from contextlib import AsyncExitStack
-from datetime import timedelta
 from types import TracebackType
 from typing import Any
 
-import httpx
 from mcp import ClientSession
 from mcp.client.streamable_http import create_mcp_http_client, streamable_http_client
-from mcp.shared.exceptions import McpError
-from mcp.types import CallToolResult, Tool
+from mcp.shared.exceptions import MCPError
+from mcp.types import REQUEST_TIMEOUT, CallToolResult, Tool
 
 from deephaven_mcp._exception_utils import describe_exception
 from deephaven_mcp._exceptions import McpClientError, McpRequestTimeoutError
@@ -101,7 +99,7 @@ class McpClient:
         """
         self._url = url
         self._headers = dict(headers) if headers else {}
-        self._timeout = timedelta(seconds=request_timeout_seconds)
+        self._timeout = request_timeout_seconds
         self._timeout_setting = timeout_setting
         self._stack = AsyncExitStack()
         self._session: ClientSession | None = None
@@ -165,8 +163,11 @@ class McpClient:
             http_client = await self._stack.enter_async_context(
                 create_mcp_http_client(headers=self._headers or None)
             )
-            read, write, _ = await self._stack.enter_async_context(
-                streamable_http_client(self._url, http_client=http_client)
+            # Tool results can include both text and structured copies.
+            read, write = await self._stack.enter_async_context(
+                streamable_http_client(
+                    self._url, http_client=http_client, max_sse_event_size=None
+                )
             )
             self._session = await self._stack.enter_async_context(
                 ClientSession(read, write)
@@ -280,26 +281,18 @@ class McpClient:
             raise McpClientError(
                 "McpClient.call_tool() called before entering the async context."
             )
-        timeout = (
-            timedelta(seconds=timeout_seconds)
-            if timeout_seconds is not None
-            else self._timeout
-        )
+        timeout = timeout_seconds if timeout_seconds is not None else self._timeout
         try:
-            return await self._session.call_tool(
+            result = await self._session.call_tool(
                 name, arguments or {}, read_timeout_seconds=timeout
             )
         except Exception as exc:
             # The MCP SDK signals its client-side read timeout as an
-            # McpError carrying httpx.codes.REQUEST_TIMEOUT (see
-            # mcp.shared.session); surface it as the dedicated subtype.
-            if (
-                isinstance(exc, McpError)
-                and exc.error.code == httpx.codes.REQUEST_TIMEOUT
-            ):
+            # MCPError carrying the JSON-RPC REQUEST_TIMEOUT code.
+            if isinstance(exc, MCPError) and exc.code == REQUEST_TIMEOUT:
                 raise McpRequestTimeoutError(
                     f"call_tool({name!r}) timed out after "
-                    f"{timeout.total_seconds():g} seconds. The server may still "
+                    f"{timeout:g} seconds. The server may still "
                     f"finish processing the request — if the operation changes "
                     f"state, verify the result before retrying. To allow more "
                     f"time, pass --timeout or raise {self._timeout_setting}."
@@ -307,3 +300,9 @@ class McpClient:
             raise McpClientError(
                 f"call_tool({name!r}) failed: {describe_exception(exc)}"
             ) from exc
+        if not isinstance(result, CallToolResult):
+            raise McpClientError(
+                f"call_tool({name!r}) returned an unexpected result type: "
+                f"{type(result).__name__}"
+            )
+        return result

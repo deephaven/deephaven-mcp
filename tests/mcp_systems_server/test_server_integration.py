@@ -12,14 +12,77 @@ from __future__ import annotations
 import re
 import subprocess
 import sys
+import textwrap
 from pathlib import Path
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
+from mcp import ClientSession, StdioServerParameters
+from mcp.client.stdio import stdio_client
 
 from deephaven_mcp.mcp_systems_server import _fastmcp as fastmcp_module
 from deephaven_mcp.mcp_systems_server import _http as http_module
 from deephaven_mcp.mcp_systems_server import server as server_module
+
+
+@pytest.mark.integration
+@pytest.mark.asyncio
+@pytest.mark.timeout(60)
+async def test_stdio_keeps_noisy_tool_output_off_protocol(tmp_path: Path):
+    """Python, descriptor, and child output must not corrupt MCP responses."""
+    script = textwrap.dedent("""
+        import asyncio
+        import os
+        import subprocess
+        import sys
+        from contextlib import asynccontextmanager
+        from pathlib import Path
+        from unittest.mock import patch
+
+        from mcp.server.mcpserver import Context, MCPServer
+        from deephaven_mcp.mcp_systems_server import server
+
+        app = MCPServer("noisy-test")
+
+        async def noisy(context: Context, n: int) -> dict[str, object]:
+            if context.request_context is None:
+                raise RuntimeError("Missing MCP request context")
+            await asyncio.to_thread(print, "x" * 700)
+            os.write(1, b"descriptor output\\n")
+            if n == 1:
+                subprocess.run(
+                    [sys.executable, "-c", "print('child output')"], check=True
+                )
+            return {"n": n}
+
+        app.tool()(noisy)
+
+        @asynccontextmanager
+        async def lifespan(*args, **kwargs):
+            yield
+
+        with patch.object(server, "process_lifespan", lifespan):
+            server._run_stdio(app, None, None, Path("."))
+        """)
+    params = StdioServerParameters(command=sys.executable, args=["-c", script])
+    log_path = tmp_path / "stderr.log"
+    with log_path.open("w+", encoding="utf-8") as log:
+        async with stdio_client(params, errlog=log) as (read, write):
+            async with ClientSession(read, write) as session:
+                await session.initialize()
+                tools = await session.list_tools()
+                tool = next(tool for tool in tools.tools if tool.name == "noisy")
+                assert "context" not in tool.input_schema["properties"]
+                assert tool.output_schema is not None
+                assert tool.output_schema["type"] == "object"
+                for n in range(1, 31):
+                    result = await session.call_tool("noisy", {"n": n})
+                    assert result.structured_content == {"n": n}
+        log.seek(0)
+        stderr = log.read()
+    assert "x" * 700 in stderr
+    assert "descriptor output" in stderr
+    assert "child output" in stderr
 
 
 def test_help_text_lists_supported_transports():

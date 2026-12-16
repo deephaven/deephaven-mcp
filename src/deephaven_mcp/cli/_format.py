@@ -33,7 +33,7 @@ import shutil
 from typing import Any, Literal, assert_never, get_args
 
 import yaml
-from mcp.types import CallToolResult, TextContent, Tool
+from mcp.types import CallToolResult, ContentBlock, TextContent, Tool
 from pydantic import BaseModel
 
 OutputMode = Literal["human", "json", "json-pretty", "yaml"]
@@ -66,6 +66,8 @@ def _coerce_jsonable(value: Any) -> Any:
     package, which exposes ``BaseModel`` instances. Falling back to
     ``str()`` ensures we never crash on an unexpected type.
     """
+    if isinstance(value, CallToolResult | Tool | ContentBlock):
+        return value.model_dump(mode="json", by_alias=True)
     if isinstance(value, BaseModel):
         return value.model_dump(mode="json")
     if isinstance(value, list | tuple):
@@ -310,7 +312,7 @@ def _format_tool_result_human(result: CallToolResult) -> str:
             # least sees something concrete.
             parts.append(json.dumps(_coerce_jsonable(block), indent=2))
     body = "\n".join(parts) if parts else "(empty result)"
-    if result.isError:
+    if result.is_error:
         return f"ERROR: {body}"
     return body
 

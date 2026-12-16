@@ -1572,11 +1572,11 @@ async def test_sessions_list_shows_errors_even_with_sessions():
 
 def test_register_tools_registers_session_tools():
     """register_tools() registers sessions_list, session_details, list_systems."""
-    from mcp.server.fastmcp import FastMCP
+    from mcp.server.mcpserver import MCPServer
 
     from deephaven_mcp.mcp_systems_server._tools.session import register_tools
 
-    server = FastMCP("test-session-server")
+    server = MCPServer("test-session-server")
     register_tools(server)
     tools = server._tool_manager._tools
     assert "sessions_list" in tools

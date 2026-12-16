@@ -12,7 +12,7 @@ import logging
 from dataclasses import dataclass
 from typing import Any, assert_never
 
-from mcp.server.fastmcp import Context, FastMCP
+from mcp.server.mcpserver import Context, MCPServer
 
 from deephaven_mcp._exception_utils import exception_summary
 from deephaven_mcp._exceptions import (
@@ -42,6 +42,7 @@ from deephaven_mcp.mcp_systems_server._tools.shared import (
     error_response,
     get_community_registry,
     get_community_settings,
+    get_lifespan_context,
     validate_programming_language,
 )
 from deephaven_mcp.resource_manager import (
@@ -894,7 +895,7 @@ async def session_community_create(
     docker_cpu_limit: float | None = None,
     docker_volumes: list[str] | None = None,
     python_venv_path: str | None = None,
-) -> dict:
+) -> dict[str, object]:
     """MCP Tool: Create a new dynamically launched Deephaven Community session.
 
     Creates a new Deephaven Community session by launching it via Docker or Python-launched
@@ -1138,9 +1139,9 @@ async def session_community_create(
         )
 
         # Get instance tracker from context for orphan tracking.
-        instance_tracker: InstanceTracker = (
-            context.request_context.lifespan_context.instance_tracker
-        )
+        instance_tracker: InstanceTracker = get_lifespan_context(
+            context
+        ).instance_tracker
 
         # Launch session and wait for readiness
         launched_session, port = await _launch_process_and_wait_for_ready(
@@ -1282,7 +1283,7 @@ async def _delete_session_resources(
 async def session_community_delete(
     context: Context,
     id: str,
-) -> dict:
+) -> dict[str, object]:
     """MCP Tool: Delete a dynamically created Deephaven Community session.
 
     Deletes a community session that was created via session_community_create.
@@ -1442,9 +1443,9 @@ async def session_community_delete(
             f"[mcp_systems_server:session_community_delete] Found dynamic community session manager for '{id}'"
         )
 
-        instance_tracker: InstanceTracker = (
-            context.request_context.lifespan_context.instance_tracker
-        )
+        instance_tracker: InstanceTracker = get_lifespan_context(
+            context
+        ).instance_tracker
         await _delete_session_resources(
             id,
             session_name,
@@ -1522,7 +1523,7 @@ def _static_credentials_view(
 async def session_community_credentials(
     context: Context,
     id: str,
-) -> dict:
+) -> dict[str, object]:
     """SECURITY SENSITIVE: Retrieve connection credentials for browser access.
 
     Returns authentication credentials for connecting to a Deephaven Community session
@@ -1780,14 +1781,14 @@ async def session_community_credentials(
         return error_response(str(e))
 
 
-def register_tools(server: FastMCP) -> None:
-    """Register all community session tools with the given FastMCP server.
+def register_tools(server: MCPServer) -> None:
+    """Register all community session tools with the given MCP server.
 
     These tools are specific to the DHC server and should NOT be registered
     on the DHE server.
 
     Args:
-        server (FastMCP): The server to register tools with.
+        server (MCPServer): The server to register tools with.
     """
     server.tool()(session_community_create)
     server.tool()(session_community_delete)

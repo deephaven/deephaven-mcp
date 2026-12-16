@@ -27,7 +27,7 @@ dependencies = [
     "aiohttp>=3.11.18",         # Async HTTP client (stress testing, SSE)
     "httpx>=0.24.0",            # HTTP client
     # MCP protocol and orchestration
-    "mcp[cli]>=1.12.0,<2",       # CLI and fastmcp server; MCP 2.x removed mcp.server.fastmcp
+    "mcp[cli]>=2.3.0,<3",       # MCP protocol and server
     # Deephaven integration
     "pydeephaven>=0.39",      # Deephaven Python API
     "bitstring<5",            # pydeephaven (through 42.6) calls BitArray(int), which bitstring 5 removed; drop once pydeephaven fixes it

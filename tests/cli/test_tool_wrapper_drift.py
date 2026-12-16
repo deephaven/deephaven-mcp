@@ -5,7 +5,7 @@ via ``wraps_tool`` / ``wraps_tools`` on
 :class:`~deephaven_mcp.cli._command.HelpfulCommand`. This test reads those
 bindings off the live click tree, builds every tool's JSON input schema
 in-process (from the systems server's ``register_tools`` functions and
-the docs server's module-level FastMCP instance), and fails when a
+the docs server's module-level MCPServer instance), and fails when a
 wrapper and its tool have drifted:
 
 - **Drift:** a tool requires a parameter the wrapper neither surfaces as
@@ -38,7 +38,7 @@ from unittest.mock import patch
 
 import click
 import pytest
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 
 from deephaven_mcp.cli._command import HelpfulCommand
 from deephaven_mcp.cli._commands._wrapping import wrapper_error_codes
@@ -95,20 +95,20 @@ def _tool_schemas() -> dict[str, dict]:
     as a failure of the tests that read it, not a collection-time error that
     aborts the whole suite.
     """
-    server: FastMCP = FastMCP("drift")
+    server: MCPServer = MCPServer("drift")
     for module in _TOOL_MODULES:
         module.register_tools(server)
     tools = asyncio.run(server.list_tools())
-    schemas = {t.name: t.inputSchema for t in tools}
+    schemas = {t.name: t.input_schema for t in tools}
 
     # The docs server registers its tools by decorating them onto its own
-    # module-level FastMCP instance; importing the package requires
+    # module-level MCPServer instance; importing the package requires
     # INKEEP_API_KEY to be set (the docs server validates it at import
     # time), so a dummy value is patched in for the import.
     with patch.dict(os.environ, {"INKEEP_API_KEY": "drift-test-dummy"}):
         from deephaven_mcp.mcp_docs_server import mcp_server as docs_server
     docs_tools = asyncio.run(docs_server.list_tools())
-    schemas.update({t.name: t.inputSchema for t in docs_tools})
+    schemas.update({t.name: t.input_schema for t in docs_tools})
     return schemas
 
 
