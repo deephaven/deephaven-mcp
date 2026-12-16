@@ -8,7 +8,7 @@ import warnings
 from unittest.mock import AsyncMock, MagicMock, PropertyMock, patch
 
 import pytest
-from mcp.server.fastmcp.utilities.func_metadata import func_metadata
+from mcp.server.mcpserver.utilities.func_metadata import func_metadata
 
 from ._helpers import (
     MockContext,
@@ -5290,12 +5290,12 @@ async def test_pq_modify_auto_delete_and_schedule_mutually_exclusive():
 
 
 def test_register_tools_registers_all_pq_tools():
-    """register_tools() registers all 9 PQ tools with the given FastMCP server."""
-    from mcp.server.fastmcp import FastMCP
+    """register_tools() registers all 9 PQ tools with the given MCP server."""
+    from mcp.server.mcpserver import MCPServer
 
     from deephaven_mcp.mcp_systems_server._tools.pq import register_tools
 
-    server = FastMCP("test-pq-server")
+    server = MCPServer("test-pq-server")
     register_tools(server)
     tools = server._tool_manager._tools
     expected = {
@@ -5319,19 +5319,21 @@ async def test_pq_tools_input_schema_advertises_programming_language():
     Regression guard: if the parameter reverts to a bare ``str``, AI
     agents lose the vocabulary from the tool schema.
     """
-    from mcp.server.fastmcp import FastMCP
+    from mcp.server.mcpserver import MCPServer
 
     from deephaven_mcp.mcp_systems_server._tools.pq import register_tools
 
-    server = FastMCP("test-pq-schema")
+    server = MCPServer("test-pq-schema")
     register_tools(server)
     tools = {t.name: t for t in await server.list_tools()}
 
-    create_schema = tools["pq_create"].inputSchema["properties"]["programming_language"]
+    create_schema = tools["pq_create"].input_schema["properties"][
+        "programming_language"
+    ]
     assert create_schema["enum"] == ["Python", "Groovy"]
     assert create_schema["default"] == "Python"
 
-    modify_variants = tools["pq_modify"].inputSchema["properties"][
+    modify_variants = tools["pq_modify"].input_schema["properties"][
         "programming_language"
     ]["anyOf"]
     assert {"enum": ["Python", "Groovy"], "type": "string"} in modify_variants
@@ -5343,16 +5345,16 @@ async def test_pq_tools_input_schema_advertises_programming_language():
 @pytest.mark.parametrize("bad_value", [0, -1])
 @pytest.mark.asyncio
 async def test_pq_max_concurrent_schema_rejects_non_positive(tool_name, bad_value):
-    """FastMCP schema validation rejects ``max_concurrent`` <= 0.
+    """MCPServer schema validation rejects ``max_concurrent`` <= 0.
 
     The rejection happens before the tool body runs.
     """
-    from mcp.server.fastmcp import FastMCP
-    from mcp.server.fastmcp.exceptions import ToolError
+    from mcp.server.mcpserver import MCPServer
+    from mcp.server.mcpserver.exceptions import ToolError
 
     from deephaven_mcp.mcp_systems_server._tools.pq import register_tools
 
-    server = FastMCP("test-pq-schema")
+    server = MCPServer("test-pq-schema")
     register_tools(server)
 
     with pytest.raises(ToolError) as exc_info:

@@ -29,8 +29,8 @@ user-invocable: false
    - Module size is a consequence of one-domain-per-module, not a target to hit
 
 5. **Registering New Tool Modules**:
-   - **CRITICAL**: Every tool module must define a `register_tools(server: FastMCP) -> None` function
-   - This function calls `server.tool()(tool_fn)` for each tool in the module
+   - **CRITICAL**: Every tool module must define a `register_tools(server: MCPServer) -> None` function
+   - Annotate dictionary-valued tools with `dict[str, object]` and register them with `server.tool()(tool_fn)` so the SDK emits structured content and an output schema.
    - After creating a new module, add a `module.register_tools(server)` call to `_register_tools()` in `src/deephaven_mcp/mcp_systems_server/_fastmcp.py`. **Registration is not gated by configuration** — every tool module registers unconditionally, so the tool surface is stable and self-describing across all deployment shapes (and matches the static `dhcli` CLI command tree). A tool that needs a configuration section the deployment lacks **self-reports applicability when invoked**: it returns an empty result where one is meaningful (e.g. `enterprise_systems_status` → `{"systems": []}`) or a structured user-facing error otherwise. The section accessors enforce this — `get_enterprise_settings` raises `EnterpriseNotConfiguredError` and `get_community_settings`/`get_community_registry` raise `CommunityNotConfiguredError` (both `ConfigurationError` subclasses), which each tool's `except` handler converts to a `success=False` response. Do **not** gate registration on `multi_config.community`/`multi_config.enterprise`. See `_register_tools` in `mcp_systems_server/_fastmcp.py`.
 
 ## Required Pattern for MCP Tool Modules
@@ -38,14 +38,14 @@ user-invocable: false
 All tool modules must follow this pattern — **no `@decorator` on tool functions**:
 
 ```python
-from mcp.server.fastmcp import Context, FastMCP
+from mcp.server.mcpserver import Context, MCPServer
 
-async def my_tool(context: Context, ...) -> dict:
+async def my_tool(context: Context, ...) -> dict[str, object]:
     """Tool docstring (consumed by AI agents)."""
     ...
 
-def register_tools(server: FastMCP) -> None:
-    """Register all tools in this module with the given FastMCP server."""
+def register_tools(server: MCPServer) -> None:
+    """Register all tools in this module with the given MCP server."""
     server.tool()(my_tool)
 ```
 

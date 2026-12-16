@@ -7,7 +7,7 @@ user-invocable: false
 # Python Coding Practices
 
 1. A Python file must not access private variables, functions, or methods in another file or package.  It is ok for the test file for a package to access and use the package being tested, even if it is private, and it is ok for the test file to access private variables, functions, and methods in the package.
-2. All MCP tools (async functions registered via `server.tool()(fn)` inside `register_tools(server: FastMCP)`) have specific docstring requirements — apply the `pydocs-improve` skill for the full rules, including required "Terminology Note" and "Format Accuracy for AI Agents" sections.
+2. All MCP tools (async functions registered inside `register_tools(server: MCPServer)`) have specific docstring requirements — apply the `pydocs-improve` skill for the full rules, including required "Terminology Note" and "Format Accuracy for AI Agents" sections.
 3. f-strings are preferred over `%` and `.format()` in format statements.
 4. **File moves and renames preserve history** — use `git mv` and `git rm`, never delete-plus-create. Canonical source: `AGENTS.md` *Version Control*.
 5. A Python file named `<file>.py` should have a single test file named `test_<file>.py`.  An exception is made for integration tests which are named `test_<file>_integration.py`.  Both the unit test and the integration test live in the same `tests/<package>/` directory that mirrors the source's package — *not* in a separate top-level directory like `tests/<package>_integration/`. The correct shape is `tests/test__logging.py` and `tests/test__logging_integration.py` as siblings; the wrong shape is a parallel `tests/integration/` tree.

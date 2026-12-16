@@ -295,8 +295,8 @@ def tool_payload(result: CallToolResult) -> dict[str, Any]:
     Raises:
         CliError: When no structured dict payload can be recovered.
     """
-    if isinstance(result.structuredContent, dict):
-        return result.structuredContent
+    if isinstance(result.structured_content, dict):
+        return result.structured_content
     for block in result.content:
         if isinstance(block, TextContent):
             try:

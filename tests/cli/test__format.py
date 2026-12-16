@@ -7,6 +7,7 @@ import shutil
 
 import pytest
 from mcp.types import CallToolResult, TextContent, Tool
+from pydantic import BaseModel
 
 from deephaven_mcp.cli._format import (
     _MIN_TERMINAL_WIDTH,
@@ -135,6 +136,32 @@ def test_json_format_pydantic_model() -> None:
     parsed = json.loads(out)
     assert parsed["name"] == "foo"
     assert parsed["description"] == "bar"
+    assert parsed["inputSchema"] == {"type": "object"}
+    assert "input_schema" not in parsed
+    assert "_meta" in parsed
+    assert "meta" not in parsed
+
+
+def test_json_format_non_mcp_pydantic_model() -> None:
+    class Payload(BaseModel):
+        value: str
+
+    assert json.loads(format_output(Payload(value="ok"), output="json")) == {
+        "value": "ok"
+    }
+
+
+def test_json_format_mcp_result_uses_wire_field_names() -> None:
+    result = CallToolResult(
+        content=[TextContent(type="text", text="ok")],
+        structuredContent={"_meta": "payload"},
+    )
+    parsed = json.loads(format_output(result, output="json"))
+    assert parsed["structuredContent"] == {"_meta": "payload"}
+    assert parsed["isError"] is False
+    assert parsed["_meta"] is None
+    assert parsed["content"][0]["_meta"] is None
+    assert parsed["resultType"] == "complete"
 
 
 def test_json_format_list_of_models_recurses() -> None:

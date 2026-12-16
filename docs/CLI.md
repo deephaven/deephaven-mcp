@@ -436,6 +436,11 @@ unwrapped MCP envelope rather than a verb's shaped payload. Prefer the
 first-class verbs (`session`, `table`, `catalog`, `pq`, `docs`)
 wherever one exists.
 
+In JSON and YAML, `tool list` and `tool show` include `inputSchema`,
+`outputSchema`, and MCP metadata under `_meta`. `tool call` emits the MCP
+result with `content`, `structuredContent`, `isError`, `resultType`, and
+`_meta`. `structuredContent` and `_meta` may be null.
+
 `dhcli tool call` returns:
 
 - `0` — success.

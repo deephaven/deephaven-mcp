@@ -3,7 +3,7 @@
 Provides the bind / PSK helpers, the loopback-restriction check, the
 ASGI app builder, the resolved-plan dataclasses, the two policy
 planners, and the unified runner. :func:`_run_http` receives the
-already-built :class:`FastMCP` instance, so this module depends on
+already-built :class:`MCPServer` instance, so this module depends on
 neither :mod:`server` nor the tool surface.
 """
 
@@ -22,7 +22,7 @@ from pathlib import Path
 from typing import Any
 
 import uvicorn
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 from pydantic import SecretStr
 from starlette.applications import Starlette
 from starlette.middleware import Middleware
@@ -170,7 +170,7 @@ def _acquire_loopback_socket() -> socket.socket:
 
 
 def _build_http_app(
-    server: FastMCP[LifespanContext],
+    server: MCPServer[LifespanContext],
     *,
     psk: SecretStr,
     activity_timer: IdleTimer | None,
@@ -184,7 +184,7 @@ def _build_http_app(
     by :func:`_install_process_lifespan`.
 
     Args:
-        server (FastMCP[LifespanContext]): The FastMCP instance to host.
+        server (MCPServer[LifespanContext]): The MCPServer instance to host.
         psk (SecretStr): The non-empty PSK that :class:`PSKMiddleware` requires
             on every request. Unwrapped here, at the middleware boundary.
         activity_timer (IdleTimer | None): When supplied, an
@@ -360,7 +360,7 @@ class _HttpRun:
     so the instance tracker writes under its ``instances`` subdirectory."""
 
     server_name: str
-    """FastMCP server name advertised in MCP handshakes. Sourced from
+    """MCP server name advertised in MCP handshakes. Sourced from
     ``ServerConfig.server_name``."""
 
     psk: SecretStr
@@ -640,7 +640,7 @@ def _log_http_started(plan: _HttpRun) -> None:
 
 def _run_http(
     plan: _HttpRun,
-    server: FastMCP[LifespanContext],
+    server: MCPServer[LifespanContext],
     holder: ProcessResources,
 ) -> None:
     """Execute an :class:`_HttpRun` plan: streamable-HTTP under uvicorn.
@@ -654,7 +654,7 @@ def _run_http(
     Args:
         plan (_HttpRun): The fully-resolved plan from one of the two planners.
             Read-only.
-        server (FastMCP[LifespanContext]): The built server. Its per-session
+        server (MCPServer[LifespanContext]): The built server. Its per-session
             lifespan reads ``holder``, so the caller must build it with the
             same ``holder`` passed here.
         holder (ProcessResources): Holder shared between ``server``'s

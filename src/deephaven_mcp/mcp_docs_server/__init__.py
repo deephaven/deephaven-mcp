@@ -6,7 +6,7 @@ This module serves as the entrypoint for the Deephaven MCP Docs server package. 
 All MCP tool definitions are implemented in the internal module `_mcp.py`.
 
 Exports:
-    - mcp_server: The FastMCP server instance with all registered tools.
+    - mcp_server: The MCP server instance with all registered tools.
 
 Usage:
     from deephaven_mcp.mcp_docs_server import mcp_server

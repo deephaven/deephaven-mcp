@@ -1,6 +1,6 @@
 """Tests for ``deephaven_mcp.mcp_systems_server._fastmcp``.
 
-Covers the FastMCP factory shared by both transports:
+Covers the MCPServer factory shared by both transports:
 
 - ``_register_health_endpoint``: the ``/health`` route handler.
 - ``_register_tools``: unconditional registration of every tool module.
@@ -13,8 +13,10 @@ import json as _json
 from unittest.mock import MagicMock, patch
 
 import pytest
+from mcp.types import CallToolResult, TextContent
 
 from deephaven_mcp.mcp_systems_server import _fastmcp as fastmcp_module
+from deephaven_mcp.mcp_systems_server._lifespan import ProcessResources
 
 
 @pytest.mark.asyncio
@@ -72,12 +74,12 @@ def test_register_tools_registers_every_module_unconditionally():
 
 
 def test_build_fastmcp_wires_lifespan_tools_and_health():
-    """``build_fastmcp`` returns a FastMCP wired with the lifespan, tools, and health."""
+    """``build_fastmcp`` returns a MCPServer wired with the lifespan, tools, and health."""
     fake_server = MagicMock()
     fake_lifespan = object()
     with (
         patch.object(
-            fastmcp_module, "FastMCP", return_value=fake_server
+            fastmcp_module, "MCPServer", return_value=fake_server
         ) as mock_fastmcp,
         patch.object(
             fastmcp_module, "make_lifespan", return_value=fake_lifespan
@@ -90,8 +92,33 @@ def test_build_fastmcp_wires_lifespan_tools_and_health():
     assert result is fake_server
     mock_lifespan.assert_called_once_with(holder)
     mock_fastmcp.assert_called_once()
-    # FastMCP receives the lifespan and the configured server name.
+    # MCPServer receives the lifespan and the configured server name.
     assert mock_fastmcp.call_args.kwargs["lifespan"] is fake_lifespan
     assert mock_fastmcp.call_args.kwargs["name"] == "custom-name"
     mock_tools.assert_called_once_with(fake_server)
     mock_health.assert_called_once_with(fake_server)
+
+
+@pytest.mark.asyncio
+async def test_registered_tools_advertise_structured_output():
+    server = fastmcp_module.build_fastmcp("test", holder=ProcessResources())
+    tools = await server.list_tools()
+    assert tools
+    assert all(
+        tool.output_schema is not None and tool.output_schema["type"] == "object"
+        for tool in tools
+    )
+
+
+@pytest.mark.asyncio
+async def test_registered_tool_returns_native_structured_and_text_content():
+    server = fastmcp_module.build_fastmcp("test", holder=ProcessResources())
+    config = MagicMock()
+    config.list_systems.return_value = []
+    with patch.object(fastmcp_module.session, "get_multi_config", return_value=config):
+        result = await server.call_tool("list_systems", {})
+    assert isinstance(result, CallToolResult)
+    assert result.structured_content == {"success": True, "systems": []}
+    assert len(result.content) == 1
+    assert isinstance(result.content[0], TextContent)
+    assert _json.loads(result.content[0].text) == result.structured_content

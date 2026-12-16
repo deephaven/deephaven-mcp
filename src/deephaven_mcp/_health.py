@@ -1,7 +1,7 @@
 """Single source of truth for the liveness/readiness probe path.
 
 Two MCP servers register a GET handler at :data:`HEALTH_PATH` via
-``FastMCP.custom_route``:
+``MCPServer.custom_route``:
 
 - The systems server
   (:func:`deephaven_mcp.mcp_systems_server._fastmcp._register_health_endpoint`).
@@ -25,7 +25,7 @@ HEALTH_PATH: Final[str] = "/health"
 
 The string includes a single leading slash and no trailing slash so it
 matches Starlette's exact-match path routing used by
-``FastMCP.custom_route``. Treat as immutable: declared :class:`~typing.Final`
+``MCPServer.custom_route``. Treat as immutable: declared :class:`~typing.Final`
 so static analyzers flag any accidental rebinding.
 """
 

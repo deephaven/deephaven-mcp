@@ -7,7 +7,7 @@ community + enterprise systems, plus an
 :class:`~deephaven_mcp.mcp_systems_server._evictors.EvictorPool` (one
 :class:`~deephaven_mcp.resource_manager.Evictor` per child registry).
 
-Under stateful streamable-HTTP the FastMCP per-session lifespan runs once per
+Under stateful streamable-HTTP the MCPServer per-session lifespan runs once per
 MCP session, so the subsystems are built once per process by
 :func:`process_lifespan` (wrapping the transport run) and shared with every
 session through a :class:`ProcessResources` holder; :func:`make_lifespan`
@@ -15,7 +15,7 @@ returns the per-session lifespan that only reads that holder.
 
 Public surface:
 
-- :class:`LifespanContext`: frozen dataclass yielded to FastMCP tools.
+- :class:`LifespanContext`: frozen dataclass yielded to MCPServer tools.
 - :class:`ProcessResources`: mutable holder carrying the process-scoped
   context from :func:`process_lifespan` to :func:`make_lifespan`.
 - :func:`process_lifespan`: builds the subsystems once and stores the context
@@ -36,7 +36,7 @@ from contextlib import (
 from dataclasses import dataclass
 from pathlib import Path
 
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 
 from deephaven_mcp._exceptions import InternalError
 from deephaven_mcp.config import harden_private_dir, instances_dir
@@ -57,7 +57,7 @@ __all__ = ["LifespanContext", "ProcessResources", "make_lifespan", "process_life
 
 @dataclass(frozen=True, slots=True)
 class LifespanContext:
-    """Frozen value yielded by :func:`make_lifespan` to FastMCP tools.
+    """Frozen value yielded by :func:`make_lifespan` to MCPServer tools.
 
     Tools read fields by attribute (``ctx.registry``); the helpers in
     :mod:`deephaven_mcp.mcp_systems_server._tools.shared` are the
@@ -225,8 +225,10 @@ async def process_lifespan(
 
 def make_lifespan(
     holder: ProcessResources,
-) -> Callable[[FastMCP[LifespanContext]], AbstractAsyncContextManager[LifespanContext]]:
-    """Build the per-MCP-session FastMCP lifespan for the systems server.
+) -> Callable[
+    [MCPServer[LifespanContext]], AbstractAsyncContextManager[LifespanContext]
+]:
+    """Build the per-MCP-session MCPServer lifespan for the systems server.
 
     The returned context manager yields the process-scoped
     :class:`LifespanContext` that :func:`process_lifespan` stored on
@@ -238,14 +240,14 @@ def make_lifespan(
             :func:`process_lifespan` before the transport begins serving.
 
     Returns:
-        Callable[[FastMCP[LifespanContext]], AbstractAsyncContextManager[LifespanContext]]:
+        Callable[[MCPServer[LifespanContext]], AbstractAsyncContextManager[LifespanContext]]:
         An async context manager suitable for passing to
-        ``FastMCP(..., lifespan=...)``.
+        ``MCPServer(..., lifespan=...)``.
     """
 
     @asynccontextmanager
     async def _session_lifespan(
-        _server: FastMCP[LifespanContext],
+        _server: MCPServer[LifespanContext],
     ) -> AsyncIterator[LifespanContext]:
         if holder.context is None:
             raise InternalError(

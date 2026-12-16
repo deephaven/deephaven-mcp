@@ -38,7 +38,12 @@ def run_server() -> None:
         f"[run_server] Starting MCP docs server '{mcp_server.name}' with transport=streamable-http (host={mcp_docs_host}, port={mcp_docs_port})"
     )
     try:
-        mcp_server.run(transport="streamable-http")
+        mcp_server.run(
+            transport="streamable-http",
+            host=mcp_docs_host,
+            port=mcp_docs_port,
+            stateless_http=True,
+        )
     finally:
         _LOGGER.info(f"[run_server] MCP docs server '{mcp_server.name}' stopped.")
 

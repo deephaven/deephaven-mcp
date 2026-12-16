@@ -257,7 +257,7 @@ class MockRequestContext:
     def __init__(self, lifespan_context: object) -> None:
         self.lifespan_context = _adapt_lifespan_context(lifespan_context)
         # The MCP request handle is unused by the new tool helpers (no
-        # per-request auth), but FastMCP exposes it on the context so we
+        # per-request auth), but MCPServer exposes it on the context so we
         # keep a lightweight stub for tests that read it.
         self.request = MagicMock()
 

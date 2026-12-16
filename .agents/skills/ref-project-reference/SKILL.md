@@ -9,7 +9,7 @@ user-invocable: false
 ## Architecture and Key Files
 
 - `src/deephaven_mcp/mcp_systems_server/server.py` — Multiplexed systems server entry point (`main()`); CLI parsing, transport selection, PSK resolution.
-- `src/deephaven_mcp/mcp_systems_server/_lifespan.py` — FastMCP lifespan factory: builds `MultiSystemRegistry` from `ConfigTree`, starts one `Evictor` per child registry.
+- `src/deephaven_mcp/mcp_systems_server/_lifespan.py` — MCPServer lifespan factory: builds `MultiSystemRegistry` from `ConfigTree`, starts one `Evictor` per child registry.
 - `src/deephaven_mcp/auth/middleware/_psk.py` — `PSKMiddleware`: Starlette middleware gating inbound HTTP requests on a single shared PSK (`X-Deephaven-PSK` header). Mounted by the systems server's HTTP transport; reusable by other MCP servers.
 - `src/deephaven_mcp/auth/credentials/` — Outbound credential dataclasses passed to `CorePlusSessionFactory.from_credentials`.
 - `src/deephaven_mcp/mcp_systems_server/_tools/` — MCP tool modules. All registered on the single multiplexed server: `session`, `table`, `script`, `session_community`, `session_enterprise`, `catalog`, `pq`. Shared helpers in `shared.py`. Tools that name a system take a `system` argument; tools that take an `id` (`<type>:<system>:<name>`) parse the system out of it. There is no `mcp_reload` tool — config changes require a restart.

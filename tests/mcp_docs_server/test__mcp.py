@@ -6,7 +6,7 @@ import types
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import pytest
-from mcp.server.fastmcp import Context
+from mcp.server.mcpserver import Context
 from starlette.requests import Request
 
 
@@ -34,10 +34,10 @@ def test_mcp_server_and_docs_chat(monkeypatch):
     monkeypatch.setenv("INKEEP_API_KEY", "dummy-key")
     sys.modules.pop("deephaven_mcp.mcp_docs_server._mcp", None)
     mod = importlib.import_module("deephaven_mcp.mcp_docs_server._mcp")
-    from mcp.server.fastmcp import FastMCP
+    from mcp.server.mcpserver import MCPServer
 
     assert hasattr(mod, "mcp_server")
-    assert isinstance(mod.mcp_server, FastMCP)
+    assert isinstance(mod.mcp_server, MCPServer)
     # Check __all__
     assert hasattr(mod, "__all__")
     assert "mcp_server" in mod.__all__
@@ -66,7 +66,7 @@ class DummyOpenAIClient:
 
 
 def create_mock_context(inkeep_client):
-    """Create a mock context that matches FastMCP's context.request_context.lifespan_context structure."""
+    """Create a mock context that matches MCPServer's context.request_context.lifespan_context structure."""
 
     class MockLifespanContext:
         def __init__(self, data):

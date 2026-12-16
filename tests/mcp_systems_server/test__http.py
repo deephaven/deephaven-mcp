@@ -941,7 +941,7 @@ def test_build_http_app_psk_gate_enforced_end_to_end() -> None:
     assert the ``user_middleware.insert`` call against a mock app, but
     only a real request through a real Starlette stack proves the gate
     is enforced (and that ``HEALTH_PATH`` bypasses it). If a future
-    Starlette/FastMCP built or cached the middleware stack before
+    Starlette/MCPServer built or cached the middleware stack before
     ``_build_http_app`` ran, the insert would silently no-op and this
     test would fail rather than ship an unauthenticated server.
     """

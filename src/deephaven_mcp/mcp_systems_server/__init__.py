@@ -23,7 +23,7 @@ Key modules:
 
 - :mod:`.server`: CLI parsing, transport selection, PSK resolution, and
   the ``main`` entry point.
-- :mod:`._lifespan`: FastMCP lifespan factory that loads configuration,
+- :mod:`._lifespan`: MCPServer lifespan factory that loads configuration,
   builds the multi-system registry, and starts one evictor per child
   registry.
 - :mod:`._tools`: MCP tool implementations registered on the

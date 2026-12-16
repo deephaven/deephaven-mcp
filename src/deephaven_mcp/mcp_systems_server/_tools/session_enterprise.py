@@ -13,7 +13,7 @@ import logging
 from datetime import datetime
 from typing import Any
 
-from mcp.server.fastmcp import Context, FastMCP
+from mcp.server.mcpserver import Context, MCPServer
 
 from deephaven_mcp._exception_utils import exception_summary
 from deephaven_mcp._exceptions import (
@@ -145,7 +145,7 @@ async def enterprise_systems_status(
     context: Context,
     system: str | None = None,
     attempt_to_connect: bool = False,
-) -> dict:
+) -> dict[str, object]:
     """MCP Tool: Report health for the configured Enterprise (Core+) systems.
 
     Returns a compact per-system health record (name, type, liveness_status,
@@ -559,7 +559,7 @@ async def session_enterprise_create(
     admin_groups: list[str] | None = None,
     viewer_groups: list[str] | None = None,
     session_arguments: dict[str, Any] | None = None,
-) -> dict:
+) -> dict[str, object]:
     """MCP Tool: Create a new enterprise session with configurable parameters.
 
     Creates a new enterprise session on the specified enterprise system and registers it in the
@@ -993,7 +993,7 @@ async def _close_and_remove_enterprise_session(
 async def session_enterprise_delete(
     context: Context,
     id: str,
-) -> dict:
+) -> dict[str, object]:
     """MCP Tool: Delete an existing enterprise session.
 
     Removes an enterprise session from this enterprise system and removes it from the
@@ -1259,8 +1259,8 @@ async def session_enterprise_delete(
     return result
 
 
-def register_tools(server: FastMCP) -> None:
-    """Register all Enterprise session tools with the given FastMCP server.
+def register_tools(server: MCPServer) -> None:
+    """Register all Enterprise session tools with the given MCP server.
 
     Registers ``enterprise_systems_status`` (which returns an empty system
     list when no Enterprise system is configured) plus
@@ -1270,7 +1270,7 @@ def register_tools(server: FastMCP) -> None:
     applicability rather than being gated by configuration.
 
     Args:
-        server (FastMCP): The server to register tools with.
+        server (MCPServer): The server to register tools with.
     """
     server.tool()(enterprise_systems_status)
     server.tool()(enterprise_controller_reconnect)

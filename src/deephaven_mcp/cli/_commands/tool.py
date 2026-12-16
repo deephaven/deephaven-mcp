@@ -54,6 +54,8 @@ _TOOL_FIELDS = (
     OutputField("name", "string", "Tool name."),
     OutputField("description", "string", "Human-readable description."),
     OutputField("inputSchema", "object", "JSON Schema of the tool's arguments."),
+    OutputField("outputSchema", "object or null", "JSON Schema of the tool's result."),
+    OutputField("_meta", "object or null", "MCP tool metadata."),
 )
 
 
@@ -173,7 +175,7 @@ async def tool_show(runtime: Runtime, name: str) -> None:
     if output == "human":
         # Show the tool list rendering plus a JSON dump of the schema.
         header = format_output([match], output="human")
-        schema = json.dumps(match.inputSchema or {}, indent=2, sort_keys=True)
+        schema = json.dumps(match.input_schema or {}, indent=2, sort_keys=True)
         click.echo(header)
         click.echo("")
         click.echo("Input schema:")
@@ -195,9 +197,11 @@ _OUTPUT_CALL = OutputSpec(
         ),
         OutputField(
             "structuredContent",
-            "object",
+            "object or null",
             "Structured result, when the tool returns one.",
         ),
+        OutputField("resultType", "string", "MCP result type."),
+        OutputField("_meta", "object or null", "MCP result metadata."),
     ),
 )
 
@@ -261,7 +265,7 @@ async def tool_call(runtime: Runtime, name: str, args: tuple[str, ...]) -> None:
     handle = await acquire(runtime, retry_command="dhcli tool call")
     result = await call_tool(handle, runtime, name, arguments)
     echo_payload(runtime, result)
-    if result.isError:
+    if result.is_error:
         raise CliError(
             f"Tool {name!r} returned isError=True.",
             code=ErrorCode.TOOL_RETURNED_ERROR,

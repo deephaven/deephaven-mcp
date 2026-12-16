@@ -70,7 +70,7 @@ The [deephaven-mcp](https://github.com/deephaven/deephaven-mcp) project provides
 
 1. **Deephaven MCP Systems Server** (`dh-mcp-systems-server`):  <!-- markdownlint-disable-line MD029 -->
    - A single multiplexed binary that hosts every configured Community session **and** every Enterprise (Core+) system in one process.
-   - Built with [FastMCP](https://github.com/modelcontextprotocol/python-sdk) (bundled as `mcp.server.fastmcp`).
+   - Built with the [Python MCP SDK](https://github.com/modelcontextprotocol/python-sdk) (`mcp.server.mcpserver.MCPServer`).
    - Supports `--transport stdio` (default; AI clients launch it as a subprocess) and `--transport http` (streamable-HTTP, loopback-only, gated by a Pre-Shared Key).
    - Exposes the union of community + enterprise tools: session/table/script tools, dynamic community session creation, persistent-query lifecycle management, catalog discovery, and a `list_systems` discovery tool.
    - Maintains [PyDeephaven](https://github.com/deephaven/deephaven-core/tree/main/py) client sessions per configured worker (community side) and a `CorePlusSessionFactoryManager` per configured Enterprise system, with automatic caching, concurrent access safety, and lifecycle management.
@@ -90,7 +90,7 @@ Both servers are designed for integration with MCP-compatible tools like the [MC
 - **MCP Server:** Implements the MCP protocol for Deephaven Community Core and Enterprise systems
 - **Two transports:** `stdio` (default; AI-client subprocess) and `http` (streamable-HTTP; loopback-only, gated by a Pre-Shared Key)
 - **Configurable:** Loads worker configuration from a directory tree of JSON5 files.
-- **Async Lifecycle:** Uses FastMCP's async lifespan for robust startup and shutdown handling
+- **Async Lifecycle:** Uses the MCP SDK's async lifespan for startup and shutdown handling
 - **Lazy Loading:** Sessions are created on-demand to improve startup performance and resilience
 
 **Docs Server Features:**
@@ -98,7 +98,7 @@ Both servers are designed for integration with MCP-compatible tools like the [MC
 - **MCP-compatible server** for documentation Q&A and chat
 - **HTTP-only:** Uses streamable-http transport exclusively
 - **LLM-powered:** Uses the Inkeep LLM API (OpenAI-compatible) for conversational documentation assistance
-- **FastMCP backend:** Built on FastMCP framework, deployable locally or via Docker
+- **MCP SDK backend:** Deployable locally or via Docker
 - **Single tool:** `docs_chat` for conversational documentation assistance
 - **Extensible:** Python-based for adding new tools or extending context
 
@@ -203,7 +203,7 @@ The server validates `--host` at startup with [`socket.getaddrinfo`](https://doc
 
 #### Community sessions
 
-The community side of `dh-mcp-systems-server` provides tools for interacting with Deephaven Community Core instances, built on [FastMCP](https://github.com/modelcontextprotocol/python-sdk). Key architectural features:
+The community side of `dh-mcp-systems-server` provides tools for interacting with Deephaven Community Core instances, built on the [Python MCP SDK](https://github.com/modelcontextprotocol/python-sdk). Key architectural features:
 
 - **Session caching** — reuses [PyDeephaven](https://github.com/deephaven/deephaven-core/tree/main/py) connections where possible and manages session lifecycles.
 - **Concurrent-access safety** — [asyncio](https://docs.python.org/3/library/asyncio.html) locks guard session-management operations.
@@ -461,7 +461,7 @@ graph TD
     B --"Accesses"--> E["Deephaven Documentation Corpus via Inkeep API"]
 ```
 
-Users or API clients send natural language questions or documentation queries over HTTP using the Model Context Protocol (MCP). These requests are received by the server, which is built on FastMCP and powered by a large language model (LLM) via the Inkeep API.
+Users or API clients send natural language questions or documentation queries over HTTP using the Model Context Protocol (MCP). These requests are received by the server, which is built on the Python MCP SDK and powered by a large language model (LLM) via the Inkeep API.
 
 #### Docs Server Configuration
 
@@ -653,7 +653,7 @@ async def get_answer():
 run_server()
 ```
 
-Both servers expose their tools through FastMCP, following the Model Context Protocol.
+Both servers expose their tools through the Python MCP SDK, following the Model Context Protocol.
 
 ---
 
@@ -910,7 +910,7 @@ deephaven-mcp/
 - Implements the MCP protocol for Deephaven Community Core and Enterprise workers
 - Provides tools for worker management, session orchestration, and script execution
 - Two transports: `stdio` (default) and streamable-HTTP (loopback-only, PSK-gated)
-- Built with FastMCP for robust async lifecycle management
+- Built with the Python MCP SDK for async lifecycle management
 
 **MCP Docs Server (`mcp_docs_server/`)**:
 
@@ -1220,8 +1220,7 @@ For operator and end-user troubleshooting — JSON/config errors, HTTP `401`/PSK
 
 - [MCP Inspector](https://github.com/modelcontextprotocol/inspector) - Interactive UI for exploring MCP servers
 - [MCP Proxy](https://github.com/modelcontextprotocol/mcp-proxy) - Bridge from HTTP transports to stdio transport
-- [FastMCP](https://github.com/modelcontextprotocol/python-sdk) - Python MCP SDK (includes FastMCP, bundled as `mcp.server.fastmcp`)
-- [FastMCP Tutorial](https://www.firecrawl.dev/blog/fastmcp-tutorial-building-mcp-servers-python) - Guide to building MCP servers with Python
+- [Python MCP SDK](https://github.com/modelcontextprotocol/python-sdk) - MCP server and client library
 - [Claude Desktop](https://claude.ai/download) - Anthropic's desktop app with MCP support
 - [autogen-ext](https://github.com/microsoft/autogen) - Microsoft AutoGen framework with MCP tool support via `autogen_ext.tools.mcp`
 - [Model Context Protocol (MCP)](https://github.com/modelcontextprotocol) - Main MCP organization with specs and tools

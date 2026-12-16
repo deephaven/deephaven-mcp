@@ -51,7 +51,7 @@ Working with real-time data usually means giving up the simple, interactive work
 
 Deephaven MCP implements the
 [Model Context Protocol (MCP)](https://spec.modelcontextprotocol.io/)
-standard using [FastMCP](https://github.com/modelcontextprotocol/python-sdk),
+standard using the [Python MCP SDK](https://github.com/modelcontextprotocol/python-sdk),
 connecting [Deephaven Community Core](https://deephaven.io/community/) and
 [Deephaven Enterprise](https://deephaven.io/enterprise/) to your AI
 development workflow.
@@ -396,6 +396,12 @@ uv pip install --upgrade "deephaven-mcp"
 ```
 
 After upgrading, restart your AI tool for changes to take effect.
+
+**Breaking output changes:** When upgrading from a release using Python MCP
+SDK 1, JSON/YAML output from `dhcli tool list`, `show`, and `call` uses
+`_meta` instead of `meta`; `tool call` also includes `resultType`. Systems
+tools advertise output schemas and return structured content. Update scripts
+that inspect these fields or validate tool schemas.
 
 ### Upgrading a v1 configuration to v2
 

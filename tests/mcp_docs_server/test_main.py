@@ -28,15 +28,20 @@ def test_run_server_streamable_http():
         class DummyServer:
             name = "dummy"
 
-            def run(self, transport=None):
-                called["run"] = transport
+            def run(self, **kwargs):
+                called["run"] = kwargs
 
         with (
             patch.object(mod, "mcp_server", DummyServer()),
             patch.object(mod, "_LOGGER", logging.getLogger("dummy")),
         ):
             mod.run_server()
-            assert called["run"] == "streamable-http"
+            assert called["run"] == {
+                "transport": "streamable-http",
+                "host": mod.mcp_docs_host,
+                "port": mod.mcp_docs_port,
+                "stateless_http": True,
+            }
         setup_logging_mock.assert_called_once()
         setup_global_exception_logging_mock.assert_called_once()
         monkeypatch_uvicorn_mock.assert_called_once()
@@ -92,7 +97,7 @@ def test_run_server_exception_logs_stopped():
         class DummyServer:
             name = "dummy"
 
-            def run(self, transport=None, host=None):
+            def run(self, **kwargs):
                 raise RuntimeError("fail")
 
         dummy = DummyServer()

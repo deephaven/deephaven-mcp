@@ -36,7 +36,7 @@ import sys
 from pathlib import Path
 
 import click
-from mcp.server.fastmcp import FastMCP
+from mcp.server.mcpserver import MCPServer
 
 from deephaven_mcp._exceptions import (
     ConfigurationError,
@@ -116,19 +116,19 @@ async def _load_multi_config_or_exit(
 
 
 def _run_stdio(
-    server: FastMCP[LifespanContext],
+    server: MCPServer[LifespanContext],
     multi_config: ConfigTree,
     holder: ProcessResources,
     runtime_dir: Path,
 ) -> None:
-    """Run the FastMCP instance under stdio transport.
+    """Run the MCPServer instance under stdio transport.
 
     The process-scoped subsystems are built once by :func:`process_lifespan`
     wrapping ``run_stdio_async`` and stored on ``holder``; the per-session
     lifespan attached at construction reads them from there.
 
     Args:
-        server (FastMCP[LifespanContext]): The configured server.
+        server (MCPServer[LifespanContext]): The configured server.
         multi_config (ConfigTree): Pre-validated configuration passed to
             :func:`process_lifespan`.
         holder (ProcessResources): Holder shared with the server's
@@ -351,7 +351,7 @@ def _command(
         multi_config.server if multi_config.server is not None else ServerConfig()
     )
 
-    # Composition root: build the holder and the FastMCP server once, then
+    # Composition root: build the holder and the MCP server once, then
     # hand both to whichever transport runs. The server's per-session lifespan
     # reads the holder, which the process-scoped lifespan populates.
     holder = ProcessResources()

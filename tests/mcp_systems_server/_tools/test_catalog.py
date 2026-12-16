@@ -435,11 +435,11 @@ async def test_catalog_namespaces_size_limit_exceeded():
 
 def test_register_tools_registers_catalog_tools():
     """register_tools() registers all catalog tools."""
-    from mcp.server.fastmcp import FastMCP
+    from mcp.server.mcpserver import MCPServer
 
     from deephaven_mcp.mcp_systems_server._tools.catalog import register_tools
 
-    server = FastMCP("test-catalog-server")
+    server = MCPServer("test-catalog-server")
     register_tools(server)
     tools = server._tool_manager._tools
     assert "catalog_tables_list" in tools

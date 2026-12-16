@@ -2965,11 +2965,11 @@ def test_resolve_auth_token_non_psk_returns_none():
 
 def test_register_tools_registers_community_tools():
     """register_tools() registers all DHC-specific session tools."""
-    from mcp.server.fastmcp import FastMCP
+    from mcp.server.mcpserver import MCPServer
 
     from deephaven_mcp.mcp_systems_server._tools.session_community import register_tools
 
-    server = FastMCP("test-community-server")
+    server = MCPServer("test-community-server")
     register_tools(server)
     tools = server._tool_manager._tools
     assert "session_community_create" in tools
@@ -3013,16 +3013,16 @@ async def test_session_community_create_input_schema_advertises_closed_vocabular
     agents lose the vocabulary from the tool schema and invalid values
     reach the tool body instead of being rejected at the protocol layer.
     """
-    from mcp.server.fastmcp import FastMCP
+    from mcp.server.mcpserver import MCPServer
 
     from deephaven_mcp.mcp_systems_server._tools.session_community import register_tools
 
-    server = FastMCP("test-community-server")
+    server = MCPServer("test-community-server")
     register_tools(server)
     (tool,) = [
         t for t in await server.list_tools() if t.name == "session_community_create"
     ]
-    props = tool.inputSchema["properties"]
+    props = tool.input_schema["properties"]
 
     launch_variants = props["launch_method"]["anyOf"]
     assert {"enum": ["docker", "python"], "type": "string"} in launch_variants

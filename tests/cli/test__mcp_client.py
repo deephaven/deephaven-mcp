@@ -3,15 +3,14 @@
 from __future__ import annotations
 
 import asyncio
-from datetime import timedelta
 from pathlib import Path
 from typing import NoReturn
 from unittest.mock import AsyncMock, MagicMock, patch
 
-import httpx
+import httpx2
 import pytest
-from mcp.shared.exceptions import McpError
-from mcp.types import CallToolResult, ErrorData, TextContent, Tool
+from mcp.shared.exceptions import MCPError
+from mcp.types import REQUEST_TIMEOUT, CallToolResult, TextContent, Tool
 from pydantic import SecretStr
 
 from deephaven_mcp.cli import _mcp_client as mc
@@ -54,7 +53,7 @@ def test_constructor_sets_url_headers_and_timeout() -> None:
     )
     assert client._url == "https://docs.example.test/mcp"  # noqa: SLF001
     assert client._headers == {"X-Test": "v"}  # noqa: SLF001
-    assert client._timeout == timedelta(seconds=30)  # noqa: SLF001
+    assert client._timeout == 30  # noqa: SLF001
 
 
 def test_constructor_defaults_to_no_headers() -> None:
@@ -66,7 +65,7 @@ def test_for_daemon_sets_url_psk_header_and_timeout() -> None:
     client = McpClient.for_daemon(_handle(), request_timeout_seconds=30)
     assert client._url == "http://127.0.0.1:12345/mcp"  # noqa: SLF001
     assert client._headers == {"X-Deephaven-PSK": _PSK_PLAINTEXT}  # noqa: SLF001
-    assert client._timeout == timedelta(seconds=30)  # noqa: SLF001
+    assert client._timeout == 30  # noqa: SLF001
 
 
 def test_for_daemon_url_path_override() -> None:
@@ -112,14 +111,14 @@ async def test_aenter_unreachable_server_wraps_exception_group() -> None:
     """The anyio task-group failure shape maps to a McpClientError naming the cause.
 
     A real unreachable server surfaces as
-    ``ExceptionGroup([httpx.ConnectError])`` from the streamable-HTTP
+    ``ExceptionGroup([httpx2.ConnectError])`` from the streamable-HTTP
     transport; the wrapper must flatten it so 'docs status' /
     'docs ask' can report ``mcp_request_failed`` instead of a raw
     traceback.
     """
     group = ExceptionGroup(
         "unhandled errors in a TaskGroup",
-        [httpx.ConnectError("All connection attempts failed")],
+        [httpx2.ConnectError("All connection attempts failed")],
     )
     with patch.object(mc, "create_mcp_http_client") as mock_http:
         mock_http.return_value.__aenter__ = AsyncMock(side_effect=group)
@@ -146,7 +145,7 @@ async def test_aenter_unwind_failure_is_preferred_and_wrapped() -> None:
     """
     unwind_group = ExceptionGroup(
         "unhandled errors in a TaskGroup",
-        [httpx.ConnectError("All connection attempts failed")],
+        [httpx2.ConnectError("All connection attempts failed")],
     )
     with (
         patch.object(mc, "create_mcp_http_client") as mock_http,
@@ -219,7 +218,7 @@ async def test_aenter_initialize_failure_clears_session() -> None:
         mock_http.return_value.__aenter__ = AsyncMock(return_value=MagicMock())
         mock_http.return_value.__aexit__ = AsyncMock(return_value=None)
         mock_transport.return_value.__aenter__ = AsyncMock(
-            return_value=(MagicMock(), MagicMock(), None)
+            return_value=(MagicMock(), MagicMock())
         )
         mock_transport.return_value.__aexit__ = AsyncMock(return_value=None)
         mock_session_cls.return_value.__aenter__ = AsyncMock(return_value=fake_session)
@@ -279,7 +278,7 @@ async def test_aenter_internal_cancellation_prefers_unwind_error() -> None:
     """
     unwind_group = ExceptionGroup(
         "unhandled errors in a TaskGroup",
-        [httpx.ConnectError("All connection attempts failed")],
+        [httpx2.ConnectError("All connection attempts failed")],
     )
     with (
         patch.object(mc, "create_mcp_http_client") as mock_http,
@@ -350,7 +349,7 @@ async def test_aenter_aexit_drives_session() -> None:
         mock_http.return_value.__aenter__ = AsyncMock(return_value=MagicMock())
         mock_http.return_value.__aexit__ = AsyncMock(return_value=None)
         mock_transport.return_value.__aenter__ = AsyncMock(
-            return_value=(MagicMock(), MagicMock(), None)
+            return_value=(MagicMock(), MagicMock())
         )
         mock_transport.return_value.__aexit__ = AsyncMock(return_value=None)
         mock_session_cls.return_value.__aenter__ = AsyncMock(return_value=fake_session)
@@ -400,7 +399,7 @@ async def test_call_tool_uses_default_timeout() -> None:
     out = await client.call_tool("foo", {"a": 1})
     assert out is expected
     _, kwargs = fake_session.call_tool.await_args
-    assert kwargs["read_timeout_seconds"] == timedelta(seconds=42)
+    assert kwargs["read_timeout_seconds"] == 42
 
 
 @pytest.mark.asyncio
@@ -411,7 +410,7 @@ async def test_call_tool_uses_per_call_timeout() -> None:
     client._session = fake_session  # noqa: SLF001
     await client.call_tool("foo", timeout_seconds=5)
     _, kwargs = fake_session.call_tool.await_args
-    assert kwargs["read_timeout_seconds"] == timedelta(seconds=5)
+    assert kwargs["read_timeout_seconds"] == 5
 
 
 @pytest.mark.asyncio
@@ -435,13 +434,18 @@ async def test_call_tool_wraps_exception() -> None:
         await client.call_tool("foo")
 
 
-def _mcp_timeout_error() -> McpError:
-    return McpError(
-        ErrorData(
-            code=httpx.codes.REQUEST_TIMEOUT,
-            message="Timed out while waiting for response to ClientRequest. Waited 60.0 seconds.",
-        )
-    )
+@pytest.mark.asyncio
+async def test_call_tool_rejects_unexpected_result_type() -> None:
+    fake_session = AsyncMock()
+    fake_session.call_tool = AsyncMock(return_value="unexpected")
+    client = McpClient.for_daemon(_handle())
+    client._session = fake_session  # noqa: SLF001
+    with pytest.raises(McpClientError, match="unexpected result type: str"):
+        await client.call_tool("foo")
+
+
+def _mcp_timeout_error() -> MCPError:
+    return MCPError(REQUEST_TIMEOUT, "Request 'tools/call' timed out")
 
 
 @pytest.mark.asyncio
@@ -489,15 +493,11 @@ async def test_call_tool_timeout_message_uses_per_call_override() -> None:
 @pytest.mark.asyncio
 async def test_call_tool_non_timeout_mcp_error_keeps_generic_message() -> None:
     fake_session = AsyncMock()
-    fake_session.call_tool = AsyncMock(
-        side_effect=McpError(
-            ErrorData(code=httpx.codes.INTERNAL_SERVER_ERROR, message="boom")
-        )
-    )
+    fake_session.call_tool = AsyncMock(side_effect=MCPError(-32603, "boom"))
     client = McpClient.for_daemon(_handle())
     client._session = fake_session  # noqa: SLF001
     with pytest.raises(
-        McpClientError, match=r"call_tool\('foo'\) failed: McpError: boom"
+        McpClientError, match=r"call_tool\('foo'\) failed: MCPError: boom"
     ) as ei:
         await client.call_tool("foo")
     assert not isinstance(ei.value, McpRequestTimeoutError)

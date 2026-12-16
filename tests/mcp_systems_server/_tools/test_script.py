@@ -852,11 +852,11 @@ async def test_session_pip_list_session_not_found():
 
 def test_register_tools_registers_script_tools():
     """register_tools() registers session_script_run and session_pip_list."""
-    from mcp.server.fastmcp import FastMCP
+    from mcp.server.mcpserver import MCPServer
 
     from deephaven_mcp.mcp_systems_server._tools.script import register_tools
 
-    server = FastMCP("test-script-server")
+    server = MCPServer("test-script-server")
     register_tools(server)
     tools = server._tool_manager._tools
     assert "session_script_run" in tools

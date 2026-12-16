@@ -13,7 +13,7 @@ Three pieces, each with one job:
 - :class:`ActivityMiddleware` — Starlette middleware. Calls
   :meth:`IdleTimer.touch` after each successful response.
 - :func:`idle_watcher` — long-running coroutine intended to be
-  registered on a Starlette/FastMCP lifespan. Sleeps until the timer
+  registered on a Starlette/MCPServer lifespan. Sleeps until the timer
   shows zero remaining, then invokes the supplied ``exit_fn`` (which
   in production sets ``uvicorn.Server.should_exit = True``).
 

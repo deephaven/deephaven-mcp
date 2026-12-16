@@ -31,10 +31,10 @@ import json
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import NamedTuple, assert_never
+from typing import NamedTuple, assert_never, cast
 
 import pyarrow
-from mcp.server.fastmcp import Context
+from mcp.server.mcpserver import Context
 
 from deephaven_mcp._exceptions import (
     CommunityNotConfiguredError,
@@ -204,7 +204,7 @@ def get_lifespan_context(context: Context) -> LifespanContext:
         LifespanContext: The frozen dataclass yielded by
             :func:`deephaven_mcp.mcp_systems_server._lifespan.make_lifespan`.
     """
-    return context.request_context.lifespan_context  # type: ignore[no-any-return]
+    return cast(LifespanContext, context.request_context.lifespan_context)
 
 
 def get_registry(context: Context) -> MultiSystemRegistry:
