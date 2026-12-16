@@ -65,6 +65,38 @@ export function consoleCreateRequestReport(
   };
 }
 
+/** Record a created console before submitting its startup request. */
+export function consoleCreatedReport(shortcode: string): FailureReport {
+  return {
+    target: shortcode,
+    phase: "creating",
+    outcome: "unknown",
+    continuation: "stopped",
+    progress: "The console was created, but startup has not been requested.",
+    human: {
+      summary: `Console ${shortcode} was created but startup was not requested.`,
+      details: ["Check this console before retrying."],
+      recoveryLabel: "Check the console",
+    },
+  };
+}
+
+/** Record a startup request whose outcome is not yet confirmed. */
+export function consoleStartRequestReport(shortcode: string): FailureReport {
+  return {
+    target: shortcode,
+    phase: "starting",
+    outcome: "unknown",
+    continuation: "unknown",
+    progress: "The console was created; the startup request is unconfirmed.",
+    human: {
+      summary: `Console ${shortcode} was created; startup is unconfirmed.`,
+      details: ["Check this console before retrying."],
+      recoveryLabel: "Check whether it started",
+    },
+  };
+}
+
 /** Record server acceptance without claiming the console has finished starting. */
 export function consoleStartupAcceptedReport(
   shortcode: string,
@@ -76,11 +108,11 @@ export function consoleStartupAcceptedReport(
     outcome: "unknown",
     continuation: "continues",
     progress:
-      "The server accepted the create request; startup is not confirmed.",
+      "The server accepted the start request; startup is not confirmed.",
     human: {
       summary: `Interrupted while waiting for console ${shortcode} (profile ${profileName ?? "environment"}) to start.`,
       details: [
-        "The server accepted the request. The console may still be starting; exiting dh does not cancel it.",
+        "The server accepted the start request. The console may still be starting; exiting dh does not cancel it.",
       ],
       recoveryLabel: "Check whether it started",
     },
