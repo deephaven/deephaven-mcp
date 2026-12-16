@@ -23,7 +23,7 @@ workers.
 ## Targets
 
 A PQ target is an exact name or decimal serial on the Enterprise server selected
-by `--profile`, `DH_PROFILE`, or the default profile.
+by `--profile`, `DH_CLI_PROFILE`, or the default profile.
 
 | Target | Selects |
 | --- | --- |
