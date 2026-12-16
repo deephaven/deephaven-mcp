@@ -50,8 +50,12 @@ does and does not establish.
    none exists, ask them to configure one and stop live testing until ready.
    Never select a profile merely because it is the default when its suitability
    is unclear. Do not create, modify, migrate, or log out a profile as setup.
-5. Verify the selected saved profile with
-   `auth status --profile <profile> -o json --no-prompt`. Confirm that the
+5. Before any live check with the checkout or a baseline CLI, use that CLI's
+   local `auth -o json --no-prompt` listing from the same profile store to
+   confirm that the selected profile's `server` matches the intended, trusted
+   test server. Do this even if the user named the profile; stop and ask if the
+   match cannot be confirmed. Then run
+   `auth status --profile <profile> -o json --no-prompt` and confirm that the
    returned profile and target match the selection. When testing `auth status`
    or an expected authentication rejection, independently confirm the saved
    profile and target, for example with a trusted baseline CLI against the same
