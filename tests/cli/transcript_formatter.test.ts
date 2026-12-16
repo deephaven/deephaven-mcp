@@ -90,6 +90,36 @@ test("records skipped cases without implying that a command ran", () => {
   expect(contradictory.exit).toBe(1);
   expect(contradictory.stdout).toBe("");
   expect(contradictory.stderr).toContain("skipped cases cannot have");
+
+  const unknownExit = format({
+    title: "Needs a server",
+    outcome: "SKIPPED",
+    exit: null,
+  });
+  expect(unknownExit.exit).toBe(1);
+  expect(unknownExit.stdout).toBe("");
+  expect(unknownExit.stderr).toContain("skipped cases cannot have");
+});
+
+test("escapes Markdown in executed and skipped case titles", () => {
+  for (const input of [
+    { title: "List <profile> & *settings*", outcome: "SKIPPED" },
+    {
+      title: "List <profile> & *settings*",
+      outcome: "PASS",
+      command: "dh",
+      exit: 0,
+    },
+  ]) {
+    const result = format(input);
+    expect(result.exit).toBe(0);
+    expect(result.stdout).toContain("List \\<profile\\> \\& \\*settings\\*");
+  }
+  const link = format({
+    title: "See [docs](link) and `details`",
+    outcome: "SKIPPED",
+  });
+  expect(link.stdout).toContain("See \\[docs\\]\\(link\\) and \\`details\\`");
 });
 
 test("distinguishes text output with and without a final newline", () => {
@@ -123,6 +153,19 @@ test("keeps carriage-return output inside the blockquote", () => {
   });
   expect(result.exit).toBe(0);
   expect(result.stdout).toContain("> Working\r> Done\r\n> Next\n> ```");
+});
+
+test("preserves a trailing carriage return before the closing fence", () => {
+  const result = format({
+    title: "Progress",
+    outcome: "PASS",
+    command: "dh",
+    exit: 0,
+    stdout: { format: "text", text: "Working\r" },
+  });
+  expect(result.exit).toBe(0);
+  expect(result.stdout).toContain("> Working\r> ```");
+  expect(result.stdout).not.toContain("> Working\r\n");
 });
 
 test("handles empty streams, unknown exit, and embedded Markdown fences", () => {

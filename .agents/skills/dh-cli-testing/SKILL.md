@@ -25,14 +25,12 @@ does and does not establish.
    changes without recording their contents. Record a PR/base reference if
    applicable. If the requested code is not present, ask before changing
    checkout; otherwise report that testing it is blocked.
-3. Before executing any checkout code, including profile discovery, tests, or
-   build scripts, establish that the checkout is trusted for execution. If it
-   is untrusted or trust is unclear, use an isolated environment with a
-   disposable, least-privilege test profile and no access to host secrets. Ask
-   if trust or isolation is unclear; if neither a trusted checkout nor suitable
-   isolation is available, mark verification blocked without running the code.
-   Selecting a profile or checking out a PR does not establish trust.
-   Use the source checkout under test by default: `bun run dev -- <args>`.
+3. Use the source checkout under test by default: `bun run dev -- <args>`.
+   Normal local testing of trusted code does not require isolation. Before
+   executing checkout code, including profile discovery, tests, or build
+   scripts, confirm that it is trusted; ask if unsure and do not run untrusted
+   code. A test profile does not prevent code from accessing other local files
+   or credentials.
    Check the actual invocation and CLI help; do not assume an installed `dh`
    represents the checkout. If a compiled or installed binary is specifically
    under test, record its path, version, provenance, and how it relates to the
@@ -42,12 +40,13 @@ does and does not establish.
    `dev` channel's profile store, which can differ from an installed CLI's
    store. If the intended profile is in another store, ask for the correct
    `DH_CLI_CONFIG_DIR` or setup rather than assuming or copying credentials.
-4. Require a **configured profile**. An explicit user-selected profile takes
+4. Require a **configured test profile on a test server**. Never use a customer
+   profile for this skill. An explicit user-selected test profile takes
    precedence. Otherwise discover candidates with the checkout's
    `auth -o json --no-prompt`; a single default is usable only if the intended
    server/environment is clear from the request and profile metadata. If there
    is no profile, more than one plausible choice, or the environment is
-   unclear, ask the user which configured profile and environment to use; if
+   unclear, ask the user which configured test profile and environment to use; if
    none exists, ask them to configure one and stop live testing until ready.
    Never select a profile merely because it is the default when its suitability
    is unclear. Do not create, modify, migrate, or log out a profile as setup.
@@ -175,6 +174,9 @@ JSON
 Provide the actual command and optional runner echo without `$`; `exit` is the
 observed integer status or `null` if unknown. For a skipped case, provide only
 its `title` and `outcome: "SKIPPED"`; explain why it was skipped in the report.
+If a case is blocked before any command runs, write a
+`### ⚠️ BLOCKED — <reason>` heading directly instead of passing a fabricated
+command to the formatter.
 Use `stdout` and/or `stderr`
 objects with `text` and `format` (`json` or `text`); use `text` when JSON
 whitespace is significant. Omit a stream only when it was observed empty; if

@@ -66,7 +66,7 @@ function parseCase(value: unknown): TranscriptCase {
     if (
       obj.command !== undefined ||
       obj.runnerCommand !== undefined ||
-      (obj.exit !== undefined && obj.exit !== null) ||
+      obj.exit !== undefined ||
       obj.stdout !== undefined ||
       obj.stderr !== undefined
     ) {
@@ -135,7 +135,11 @@ function fence(content: string, language: string): string {
   const runs = content.match(/`+/g) ?? [];
   const width = Math.max(3, ...runs.map((run) => run.length + 1));
   const marker = "`".repeat(width);
-  return `${marker}${language}\n${content}${content.endsWith("\n") ? "" : "\n"}${marker}`;
+  return `${marker}${language}\n${content}${/[\r\n]$/.test(content) ? "" : "\n"}${marker}`;
+}
+
+function escapeTitle(title: string): string {
+  return title.replace(/[\\`*_{}[\]()#+\-.!<>|~&]/g, "\\$&");
 }
 
 function formatOutput(value: Output): string {
@@ -150,8 +154,9 @@ function formatCase(test: TranscriptCase): string {
     BLOCKED: "⚠️",
     SKIPPED: "⚠️",
   };
+  const title = escapeTitle(test.title);
   if (test.outcome === "SKIPPED") {
-    return `### ${symbols.SKIPPED} SKIPPED — ${test.title}\n`;
+    return `### ${symbols.SKIPPED} SKIPPED — ${title}\n`;
   }
   let exit = "";
   if (test.exit === null) exit = " (exit status unknown)";
@@ -161,7 +166,7 @@ function formatCase(test: TranscriptCase): string {
     .map((command) => `$ ${command}`)
     .join("\n");
   const sections = [
-    `### ${symbols[test.outcome]} ${test.outcome} — ${test.title}${exit}`,
+    `### ${symbols[test.outcome]} ${test.outcome} — ${title}${exit}`,
     fence(commands, "sh"),
   ];
   const hasStdout = test.stdout !== undefined && test.stdout.text.length > 0;
