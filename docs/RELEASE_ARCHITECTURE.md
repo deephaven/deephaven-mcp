@@ -289,12 +289,12 @@ Patch bumps are automatic. For a minor or major bump, a PR sets `version` in `pa
 
 | Rule | Enforced by |
 | --- | --- |
-| Channels only move forward | Branch ruleset on `cli-channel/**`: no force-push, no deletion |
+| `release` and `rc` only move forward | Branch ruleset on `cli-channel/release` and `cli-channel/rc`: no force-push, no deletion |
 | Who can publish | Standard repo permissions: anyone with write access can merge into a channel branch, including creating an `alpha-<id>` one |
 | `release` only takes a reviewed PR from `rc` or a hotfix | Ruleset on `cli-channel/release`: an approving review is required, and it's the sign-off. Required status check `release-pr`, step `release-source`: the PR must come from this repo's `cli-channel/rc` or a `hotfix/*` branch, not a fork's. The release workflow: publishes only if the pushed commit is the merge of such a PR, so a stray direct push never reaches users |
 | A release never leaves out a released commit | Required status check `release-pr`, step `release-contains` |
-| Channel branches keep their history | Branch ruleset on `cli-channel/**`: changes go through a PR (no approval needed outside `release`) merged with a merge commit, never squash or rebase. The source branch stays an ancestor, so each merge's diff shows only what's new and `release-contains` can find hotfixes. Feature PRs into `v3_rewrite` still squash; hotfix PRs into it use a merge commit (see [Hotfixes](#hotfixes)) |
-| Every build is tested | Required status checks on `cli-channel/**` PRs: `check` and the Linux and Windows tests. `cli-channel/release` also requires the macOS tests; other channels don't, because macOS jobs can wait a long time for a hosted runner, or be cancelled when none is free. Each publish reruns `check` and the Linux and Windows tests first, which also covers a new `alpha-<id>` branch's first build |
+| `release` and `rc` keep their history | Branch ruleset on `cli-channel/release` and `cli-channel/rc`: changes go through a PR (no approval needed outside `release`) merged with a merge commit, never squash or rebase. The source branch stays an ancestor, so each merge's diff shows only what's new and `release-contains` can find hotfixes. Feature PRs into `v3_rewrite` still squash; hotfix PRs into it use a merge commit (see [Hotfixes](#hotfixes)) |
+| Every build is tested | Required status checks on `cli-channel/release` and `cli-channel/rc` PRs: `check` and the Linux and Windows tests. `cli-channel/release` also requires the macOS tests; other channels don't, because macOS jobs can wait a long time for a hosted runner, or be cancelled when none is free. Each publish reruns `check` and the Linux and Windows tests first, which covers `alpha-<id>` builds |
 | Version tags never change | Tag ruleset on `cli-v*`: no update, no deletion |
 
 A stale `release-contains` pass is harmless: if a hotfix lands on `release` after an `rc` PR's checks ran, merging that PR still keeps the hotfix (a conflict would block the merge), and the next promotion fails until the hotfix reaches `rc`.
