@@ -297,7 +297,9 @@ async def main() -> int:
                     create_mcp_http_client(headers={_PSK_HEADER: args.psk})
                 )
             read, write = await stack.enter_async_context(
-                streamable_http_client(args.url, http_client=http_client)
+                streamable_http_client(
+                    args.url, http_client=http_client, max_sse_event_size=None
+                )
             )
             session = await stack.enter_async_context(ClientSession(read, write))
             failures = await _run_session(session, args.session_id, strict=args.strict)

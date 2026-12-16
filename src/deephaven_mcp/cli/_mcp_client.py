@@ -163,8 +163,11 @@ class McpClient:
             http_client = await self._stack.enter_async_context(
                 create_mcp_http_client(headers=self._headers or None)
             )
+            # Tool results can include both text and structured copies.
             read, write = await self._stack.enter_async_context(
-                streamable_http_client(self._url, http_client=http_client)
+                streamable_http_client(
+                    self._url, http_client=http_client, max_sse_event_size=None
+                )
             )
             self._session = await self._stack.enter_async_context(
                 ClientSession(read, write)

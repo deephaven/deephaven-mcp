@@ -3,12 +3,14 @@
 from __future__ import annotations
 
 import asyncio
+import json
 from pathlib import Path
 from typing import NoReturn
 from unittest.mock import AsyncMock, MagicMock, patch
 
 import httpx2
 import pytest
+from mcp.client.streamable_http import DEFAULT_MAX_SSE_EVENT_SIZE
 from mcp.shared.exceptions import MCPError
 from mcp.types import REQUEST_TIMEOUT, CallToolResult, TextContent, Tool
 from pydantic import SecretStr
@@ -365,6 +367,45 @@ async def test_aenter_aexit_drives_session() -> None:
         headers = mock_http.call_args.kwargs["headers"]
         assert "X-Deephaven-PSK" in headers
         assert headers["X-Deephaven-PSK"] == _PSK_PLAINTEXT
+
+
+@pytest.mark.asyncio
+async def test_call_tool_accepts_large_sse_response() -> None:
+    payload = "x" * (DEFAULT_MAX_SSE_EVENT_SIZE + 1)
+
+    def handle(request: httpx2.Request) -> httpx2.Response:
+        message = json.loads(request.content)
+        if "id" not in message:
+            return httpx2.Response(202)
+        if message["method"] == "initialize":
+            result = {
+                "protocolVersion": "2025-06-18",
+                "capabilities": {},
+                "serverInfo": {"name": "test", "version": "1"},
+            }
+        elif message["method"] == "tools/list":
+            result = {"tools": [{"name": "large", "inputSchema": {"type": "object"}}]}
+        else:
+            result = {
+                "content": [{"type": "text", "text": payload}],
+                "structuredContent": {"data": payload},
+            }
+        event = json.dumps({"jsonrpc": "2.0", "id": message["id"], "result": result})
+        return httpx2.Response(
+            200,
+            headers={"content-type": "text/event-stream"},
+            text=f"data: {event}\n\n",
+        )
+
+    http_client = httpx2.AsyncClient(transport=httpx2.MockTransport(handle))
+    with patch.object(mc, "create_mcp_http_client", return_value=http_client):
+        async with McpClient(
+            "https://example.test/mcp", request_timeout_seconds=3
+        ) as client:
+            result = await client.call_tool("large")
+    assert isinstance(result.content[0], TextContent)
+    assert result.content[0].text == payload
+    assert result.structured_content == {"data": payload}
 
 
 @pytest.mark.asyncio

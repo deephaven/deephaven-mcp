@@ -110,7 +110,9 @@ async def main():
                 )
             )
         read, write = await stack.enter_async_context(
-            streamable_http_client(args.url, http_client=http_client)
+            streamable_http_client(
+                args.url, http_client=http_client, max_sse_event_size=None
+            )
         )
         session = await stack.enter_async_context(ClientSession(read, write))
 
