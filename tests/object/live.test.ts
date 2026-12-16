@@ -30,10 +30,10 @@ beforeAll(async () => {
   if (!LIVE) return;
   const tmp = await tempDir("dh-object-live-");
   env = {
-    DH_CONFIG_DIR: join(tmp, "cli"),
-    DH_AUTO_UPDATE: "off",
-    DH_PROFILE: "",
-    DH_SERVER: "",
+    DH_CLI_CONFIG_DIR: join(tmp, "cli"),
+    DH_CLI_AUTO_UPDATE: "off",
+    DH_CLI_PROFILE: "",
+    DH_CLI_SERVER: "",
     TEST_PSK: PSK,
   };
   const login = await dh([

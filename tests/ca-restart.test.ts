@@ -19,7 +19,7 @@ test("CA restart replays consumed stdin and preserves replacement output format"
         TEST_RESTART_CA: TEST_CA,
         TEST_RESTART_READ: mode,
         TEST_RESTART_REPLACE: "1",
-        DH_LOADED_CA_CERT: undefined,
+        DH_CLI_LOADED_CA_CERT: undefined,
         NODE_EXTRA_CA_CERTS: undefined,
       },
       input,
@@ -40,7 +40,7 @@ test("CA restart keeps original arguments when not replacing the command", async
       TEST_RESTART_CA: TEST_CA,
       TEST_RESTART_READ: "text",
       TEST_RESTART_REPLACE: undefined,
-      DH_LOADED_CA_CERT: undefined,
+      DH_CLI_LOADED_CA_CERT: undefined,
       NODE_EXTRA_CA_CERTS: undefined,
     },
     "print('hello')\n",
@@ -121,12 +121,12 @@ async function seedProfile(dir: string, kind: "community" | "enterprise") {
 /** Isolate subprocesses from the caller's auth and TLS environment. */
 function cliEnv(dir: string): Record<string, string | undefined> {
   return {
-    DH_CONFIG_DIR: dir,
-    DH_AUTO_UPDATE: "off",
-    DH_TIMEOUT: "1",
-    DH_PROFILE: undefined,
-    DH_SERVER: undefined,
-    DH_LOADED_CA_CERT: undefined,
+    DH_CLI_CONFIG_DIR: dir,
+    DH_CLI_AUTO_UPDATE: "off",
+    DH_CLI_TIMEOUT: "1",
+    DH_CLI_PROFILE: undefined,
+    DH_CLI_SERVER: undefined,
+    DH_CLI_LOADED_CA_CERT: undefined,
     NODE_EXTRA_CA_CERTS: undefined,
   };
 }

@@ -57,7 +57,7 @@ flowchart LR
 | **Plugin** | One npm package's CLI side: a **spec** (what it adds, as JSON) and a **module** (its code) |
 | **View** | A `dh object <view>` subcommand that renders objects of given types as text, or JSON with `-o json`. Its output can label objects inside the one rendered (such as a dashboard's tables) with locators its resolver understands |
 | **Resolver** | Optional, one per view: turns a locator from that view's output into the object it labels |
-| **Source** | Where plugins come from: `built-in`, `console` (the targeted console's worker) or `local` (`DH_PLUGIN_PACKAGES`) |
+| **Source** | Where plugins come from: `built-in`, `console` (the targeted console's worker) or `local` (`DH_CLI_PLUGIN_PACKAGES`) |
 | **Adapter** | A class in `dh` that exposes an explicit subset of one JS API class or interface to plugins, under the same names. Adapters ship with `dh` |
 | **Proxy** | What the plugin gets in place of an adapter, such as `ctx.object.value` or a value a proxy's method returns. The adapter stays in `dh`; using a member of the proxy calls the adapter, which uses the real JS API object |
 
@@ -375,7 +375,7 @@ its arguments:
    not used.
 4. Registers the worker's views.
 
-- **Requests** send no credentials and time out after `DH_TIMEOUT`. They
+- **Requests** send no credentials and time out after `DH_CLI_TIMEOUT`. They
   follow `dh`'s usual trust rules: `https:` (or `http:` for localhost), the
   profile's CA, and `assertTrusted` on every redirect.
 - **`--help`** uses the cache, and only fetches if that console has no cache
@@ -385,7 +385,7 @@ its arguments:
 - **Name conflicts:** when two packages define the same view name, a built-in
   plugin takes priority; between two other packages, neither is used. Each non-built-in
   package involved is turned off completely and listed as `conflict`.
-- **Local packages:** `DH_PLUGIN_PACKAGES` lists package folders, separated by
+- **Local packages:** `DH_CLI_PLUGIN_PACKAGES` lists package folders, separated by
   `:` (`;` on Windows). `dh` reads them in place on every run, without
   caching. Each one replaces any package with the same name, and its source is
   `local`.
@@ -398,7 +398,7 @@ Plugin code runs in a QuickJS runtime inside `dh`:
   files or loading other modules; any `import` fails. A plugin can only use
   what its `ctx` gives it.
 - **Limits:** 256 MiB of memory, a 1 MiB stack, 100,000 proxies in use at
-  once, and `DH_TIMEOUT` for any stretch of plugin code that doesn't wait.
+  once, and `DH_CLI_TIMEOUT` for any stretch of plugin code that doesn't wait.
   Time spent waiting on the server doesn't count.
 - **Cleanup,** when the command ends, for each runtime, newest first: remove
   its event listeners, release its proxies, shut down the runtime, then close
@@ -510,17 +510,17 @@ instead. Tests and PRs refer to criteria by ID, such as
   `<Class>.<member> was given a value it can't use`.
 - **sandbox-5** Each of these fails the command as `plugin_failed`,
   and `dh` still disconnects and exits normally:
-  - an infinite loop, after `DH_TIMEOUT`, with
+  - an infinite loop, after `DH_CLI_TIMEOUT`, with
     `<package>: plugin code ran for more than <n> s without yielding`
   - running out of memory
   - infinite recursion
   - 100,001 proxies in use, with
     `<package>: more than 100000 JS API objects in use`
 
-  Waiting longer than `DH_TIMEOUT` on a server call doesn't fail.
+  Waiting longer than `DH_CLI_TIMEOUT` on a server call doesn't fail.
 - **sandbox-6** A JS API error reaches the plugin as an `Error` with
   the API's message. If the plugin doesn't catch it, the command fails as
-  `plugin_failed` with that message, and `DH_DEBUG=1` adds the plugin's stack
+  `plugin_failed` with that message, and `DH_CLI_DEBUG=1` adds the plugin's stack
   trace.
 - **sandbox-7** Ctrl-C while plugin code runs ends the command as
   `cancelled`, and the plugin sees `ctx.signal.aborted` as true. After a
@@ -644,7 +644,7 @@ instead. Tests and PRs refer to criteria by ID, such as
 - **src-5** `dh plugin` and `dh plugin sync`, with and without
   `-o json`, match [Managing plugins](PLUGINS.md#managing-plugins) for
   built-in, `local` and worker plugins.
-- **src-6** With `DH_PLUGIN_PACKAGES`, a local package's view runs without
+- **src-6** With `DH_CLI_PLUGIN_PACKAGES`, a local package's view runs without
   `dh` fetching that package's files from the worker, and a rebuild is picked
   up on the next run.
   It replaces the worker's package of the same name and is listed as `local`.
@@ -659,7 +659,7 @@ instead. Tests and PRs refer to criteria by ID, such as
   - an option `default` that's an array without `multiple` (or not one with
     it), isn't in `choices`, or is set with `required`
 - **src-8** Plugin requests send no credentials, use the profile's
-  CA, time out after `DH_TIMEOUT`, and refuse `http:` to a host other than
+  CA, time out after `DH_CLI_TIMEOUT`, and refuse `http:` to a host other than
   localhost and a redirect `assertTrusted` rejects.
 - **src-9** On Enterprise, `dh` fetches `js-plugins/manifest.json`
   from the console's `designated.jsApiUrl` without `jsapi/dh-core.js`.

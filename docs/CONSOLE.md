@@ -58,6 +58,10 @@ all overrides.
 - Create and delete wait for server confirmation. Ctrl-C stops the CLI wait,
   not accepted server work. For an unknown outcome, inspect with
   `dh console detail <shortcode>` before retrying.
+- Delete prompts for confirmation unless `--force` is set. `--force` also
+  suppresses other prompts; missing required input produces an error with
+  guidance. Use `--force` with `--no-prompt` or in a non-interactive terminal;
+  `--no-prompt` alone does not confirm deletion.
 - `detail` includes JVM arguments and environment values; treat its output as
   sensitive. JSON results go to stdout; errors and warnings go to stderr.
 - `dh console exec <file>` and `dh exec <file>` run the file verbatim relative
@@ -76,7 +80,7 @@ all overrides.
 - Execution reports created, updated, and removed exports. `-o json` adds the
   console identity and change categories. `-o silent` suppresses success
   output, while warnings and failures remain on stderr.
-- Opening an execution session is limited by `DH_TIMEOUT` (seconds, default 30);
+- Opening an execution session is limited by `DH_CLI_TIMEOUT` (seconds, default 30);
   the script itself has no CLI timeout. Interrupting the CLI does not
   necessarily stop a running script on the server.
 - If execution loses its connection or is rejected without a script result,

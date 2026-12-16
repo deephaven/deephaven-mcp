@@ -58,9 +58,9 @@ async function connectAndSignIn(
 }
 
 /** Set in a re-run process to the `--ca-cert` file it trusts. */
-const LOADED_CA = "DH_LOADED_CA_CERT";
+const LOADED_CA = "DH_CLI_LOADED_CA_CERT";
 
-/** The DH_LOADED_CA_CERT this process was re-run with, if any. */
+/** The DH_CLI_LOADED_CA_CERT this process was re-run with, if any. */
 export function loadedCa(): string | undefined {
   return process.env[LOADED_CA];
 }
@@ -256,22 +256,22 @@ export async function signInRequestFor(
       };
 }
 
-/** `DH_SERVER` + `DH_*` credentials; never touches the config directory. */
+/** `DH_CLI_SERVER` + `DH_CLI_*` credentials; never touches the config directory. */
 async function envSession(
   server: string,
   lifecycle?: CommandLifecycle,
 ): Promise<Session> {
   lifecycle?.setFailureReport({ target: displayServerAddress(server) });
   const secrets = [
-    "DH_PASSWORD",
-    "DH_PSK",
-    "DH_PRIVATE_KEY_FILE",
-    "DH_AUTH_TOKEN",
+    "DH_CLI_PASSWORD",
+    "DH_CLI_PSK",
+    "DH_CLI_PRIVATE_KEY_FILE",
+    "DH_CLI_AUTH_TOKEN",
   ].filter(env);
   if (secrets.length > 1) {
     throw new DhError("usage", `Set only one of ${secrets.join(", ")}`);
   }
-  await ensureCa(env("DH_CA_CERT"), [], undefined, lifecycle);
+  await ensureCa(env("DH_CLI_CA_CERT"), [], undefined, lifecycle);
   const { origin, kind } = await runLifecycleAction(
     lifecycle,
     authActionReport("finding the server", server),
@@ -300,46 +300,47 @@ function env(name: string): string | undefined {
   return process.env[name] || undefined;
 }
 
-/** A key from `DH_PRIVATE_KEY_FILE`, else `DH_USERNAME` + `DH_PASSWORD`. */
+/** A key from `DH_CLI_PRIVATE_KEY_FILE`, else `DH_CLI_USERNAME` + `DH_CLI_PASSWORD`. */
 async function enterpriseRequestFromEnv(): Promise<SignInRequest> {
-  const keyFile = env("DH_PRIVATE_KEY_FILE");
+  const keyFile = env("DH_CLI_PRIVATE_KEY_FILE");
   const key = keyFile ? await readKeyFile(keyFile) : undefined;
-  const user = env("DH_USERNAME") ?? key?.user;
-  if (!user || (!key && !env("DH_PASSWORD"))) {
+  const user = env("DH_CLI_USERNAME") ?? key?.user;
+  if (!user || (!key && !env("DH_CLI_PASSWORD"))) {
     throw new DhError(
       "usage",
-      "Enterprise needs DH_USERNAME with DH_PASSWORD, or DH_PRIVATE_KEY_FILE",
+      "Enterprise needs DH_CLI_USERNAME with DH_CLI_PASSWORD, or DH_CLI_PRIVATE_KEY_FILE",
     );
   }
   const who = {
     username: user,
-    operateAs: env("DH_OPERATE_AS") ?? key?.operateAs,
+    operateAs: env("DH_CLI_OPERATE_AS") ?? key?.operateAs,
   };
   return key
     ? { method: "private-key", ...who, keyPair: key.keyPair }
-    : { method: "password", ...who, password: env("DH_PASSWORD") ?? "" };
+    : { method: "password", ...who, password: env("DH_CLI_PASSWORD") ?? "" };
 }
 
-/** `DH_PSK`, `DH_USERNAME` + `DH_PASSWORD`, `DH_AUTH_HANDLER` + `DH_AUTH_TOKEN`, else anonymous. */
+/** `DH_CLI_PSK`, `DH_CLI_USERNAME` + `DH_CLI_PASSWORD`, `DH_CLI_AUTH_HANDLER` + `DH_CLI_AUTH_TOKEN`, else anonymous. */
 function communityRequestFromEnv(): SignInRequest {
-  if (env("DH_PRIVATE_KEY_FILE")) {
+  if (env("DH_CLI_PRIVATE_KEY_FILE")) {
     throw new DhError(
       "usage",
-      "DH_PRIVATE_KEY_FILE is only for Enterprise servers",
+      "DH_CLI_PRIVATE_KEY_FILE is only for Enterprise servers",
     );
   }
-  const username = env("DH_USERNAME");
-  const handler = env("DH_AUTH_HANDLER");
-  if (env("DH_PSK")) return { method: "psk", secret: env("DH_PSK") };
-  if (env("DH_PASSWORD")) {
-    if (!username) throw new DhError("usage", "DH_PASSWORD needs DH_USERNAME");
-    return { method: "basic", username, secret: env("DH_PASSWORD") };
+  const username = env("DH_CLI_USERNAME");
+  const handler = env("DH_CLI_AUTH_HANDLER");
+  if (env("DH_CLI_PSK")) return { method: "psk", secret: env("DH_CLI_PSK") };
+  if (env("DH_CLI_PASSWORD")) {
+    if (!username)
+      throw new DhError("usage", "DH_CLI_PASSWORD needs DH_CLI_USERNAME");
+    return { method: "basic", username, secret: env("DH_CLI_PASSWORD") };
   }
-  if (env("DH_AUTH_TOKEN")) {
+  if (env("DH_CLI_AUTH_TOKEN")) {
     if (!handler) {
-      throw new DhError("usage", "DH_AUTH_TOKEN needs DH_AUTH_HANDLER");
+      throw new DhError("usage", "DH_CLI_AUTH_TOKEN needs DH_CLI_AUTH_HANDLER");
     }
-    return { method: "custom", handler, secret: env("DH_AUTH_TOKEN") };
+    return { method: "custom", handler, secret: env("DH_CLI_AUTH_TOKEN") };
   }
   return { method: "anonymous" };
 }
@@ -385,14 +386,14 @@ async function profileSession(
   }
 }
 
-/** `--profile` → `DH_PROFILE` → `DH_SERVER` → default. */
+/** `--profile` → `DH_CLI_PROFILE` → `DH_CLI_SERVER` → default. */
 export async function requireAuth(
   profileFlag?: string,
   store = new Store(),
   lifecycle?: CommandLifecycle,
 ): Promise<Session> {
-  const name = profileFlag ?? process.env.DH_PROFILE;
-  const envServer = process.env.DH_SERVER;
+  const name = profileFlag ?? process.env.DH_CLI_PROFILE;
+  const envServer = process.env.DH_CLI_SERVER;
   if (!name && envServer) return await envSession(envServer, lifecycle);
   const state = await store.read();
   const id = name
@@ -415,16 +416,16 @@ export async function requireAuth(
   return await profileSession(store, state, id, lifecycle);
 }
 
-/** Signs in with `DH_SERVER` and `DH_*` credentials, bypassing profile selection. */
+/** Signs in with `DH_CLI_SERVER` and `DH_CLI_*` credentials, bypassing profile selection. */
 export async function requireEnvironmentAuth(
   lifecycle?: CommandLifecycle,
 ): Promise<Session> {
-  const server = process.env.DH_SERVER;
+  const server = process.env.DH_CLI_SERVER;
   if (!server) {
     throw new DhError(
       "auth_required",
-      "DH_SERVER is required for environment authentication",
-      `Set DH_SERVER and matching DH_* credentials, or sign in with \`${BIN} auth login\` and use a saved profile.`,
+      "DH_CLI_SERVER is required for environment authentication",
+      `Set DH_CLI_SERVER and matching DH_CLI_* credentials, or sign in with \`${BIN} auth login\` and use a saved profile.`,
     );
   }
   return await envSession(server, lifecycle);

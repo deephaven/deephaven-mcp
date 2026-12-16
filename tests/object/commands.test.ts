@@ -6,10 +6,10 @@ import { CLI, run, tempDir } from "../helpers.ts";
 async function dh(args: string[]) {
   const tmp = await tempDir("dh-object-test-");
   return await run([...CLI, ...args], {
-    DH_CONFIG_DIR: join(tmp, "cli"),
-    DH_AUTO_UPDATE: "off",
-    DH_PROFILE: "",
-    DH_SERVER: "",
+    DH_CLI_CONFIG_DIR: join(tmp, "cli"),
+    DH_CLI_AUTO_UPDATE: "off",
+    DH_CLI_PROFILE: "",
+    DH_CLI_SERVER: "",
   });
 }
 

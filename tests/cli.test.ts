@@ -29,11 +29,11 @@ async function setup() {
       run(
         [...CLI, ...args],
         {
-          DH_CONFIG_DIR: join(tmp, "cli"),
+          DH_CLI_CONFIG_DIR: join(tmp, "cli"),
           DH_AI_DATA_DIR: join(tmp, "legacy"),
-          DH_AUTO_UPDATE: "off",
-          DH_PROFILE: "",
-          DH_SERVER: "",
+          DH_CLI_AUTO_UPDATE: "off",
+          DH_CLI_PROFILE: "",
+          DH_CLI_SERVER: "",
           ...env,
         },
         stdin,
@@ -249,7 +249,7 @@ test("cli: SSO no longer has a timeout option", async () => {
 });
 
 test.skipIf(WINDOWS)(
-  "cli: SSO waits beyond DH_TIMEOUT and responds to interrupts, including CA re-runs",
+  "cli: SSO waits beyond DH_CLI_TIMEOUT and responds to interrupts, including CA re-runs",
   async () => {
     const { tmp, configDir } = await setup();
     const api = `
@@ -307,13 +307,13 @@ test.skipIf(WINDOWS)(
               {
                 env: {
                   ...process.env,
-                  DH_CONFIG_DIR: configDir,
+                  DH_CLI_CONFIG_DIR: configDir,
                   DH_AI_DATA_DIR: join(tmp, "legacy"),
-                  DH_AUTO_UPDATE: "off",
-                  DH_PROFILE: "",
-                  DH_SERVER: "",
-                  DH_TIMEOUT: "1",
-                  DH_LOADED_CA_CERT: "",
+                  DH_CLI_AUTO_UPDATE: "off",
+                  DH_CLI_PROFILE: "",
+                  DH_CLI_SERVER: "",
+                  DH_CLI_TIMEOUT: "1",
+                  DH_CLI_LOADED_CA_CERT: "",
                   NODE_EXTRA_CA_CERTS: ca ? TEST_CA : "",
                   TMPDIR: tmp,
                 },
@@ -451,12 +451,12 @@ sys.exit(os.waitstatus_to_exitcode(status))
           {
             env: {
               ...process.env,
-              DH_CONFIG_DIR: configDir,
+              DH_CLI_CONFIG_DIR: configDir,
               DH_AI_DATA_DIR: join(tmp, "legacy"),
-              DH_AUTO_UPDATE: "off",
-              DH_PROFILE: "",
-              DH_SERVER: "",
-              DH_LOADED_CA_CERT: "",
+              DH_CLI_AUTO_UPDATE: "off",
+              DH_CLI_PROFILE: "",
+              DH_CLI_SERVER: "",
+              DH_CLI_LOADED_CA_CERT: "",
               NODE_EXTRA_CA_CERTS: TEST_CA,
               TMPDIR: tmp,
             },
@@ -588,10 +588,10 @@ test.skipIf(WINDOWS)(
       {
         env: {
           ...process.env,
-          DH_CONFIG_DIR: configDir,
-          DH_AUTO_UPDATE: "off",
-          DH_PROFILE: "",
-          DH_SERVER: "",
+          DH_CLI_CONFIG_DIR: configDir,
+          DH_CLI_AUTO_UPDATE: "off",
+          DH_CLI_PROFILE: "",
+          DH_CLI_SERVER: "",
           DH_TEST_MIGRATION_MISSING: "",
         },
         stdin: "ignore",
@@ -897,7 +897,7 @@ test("cli: a key logout can't delete is remembered for the next sign-in", async 
     },
   });
   const out = await run(["auth", "logout", "e", "-o", "json"], {
-    DH_TIMEOUT: "2",
+    DH_CLI_TIMEOUT: "2",
   });
   expect(out.code, out.stderr).toBe(0);
   expect(out.stderr).toContain("deleted the next time you sign in");
@@ -923,9 +923,9 @@ test("cli: a profile whose env var is unset", async () => {
 test("cli: environment-only auth", async () => {
   const { run, configDir } = await setup();
   const both = await run(["auth", "status"], {
-    DH_SERVER: "localhost:10000",
-    DH_PSK: "a",
-    DH_PASSWORD: "b",
+    DH_CLI_SERVER: "localhost:10000",
+    DH_CLI_PSK: "a",
+    DH_CLI_PASSWORD: "b",
   });
   expect(both.code).toBe(2);
 
@@ -937,7 +937,7 @@ test("cli: environment-only auth", async () => {
   const port = closed.port;
   closed.stop(true);
   const unreachable = await run(["auth", "status", "-o", "json"], {
-    DH_SERVER: `127.0.0.1:${port}`,
+    DH_CLI_SERVER: `127.0.0.1:${port}`,
   });
   expect(unreachable.code).toBe(5);
   expect(JSON.parse(unreachable.stderr).code).toBe("server_unreachable");
@@ -952,9 +952,9 @@ test("cli: server diagnostics omit credential-bearing address components", async
   for (const format of ["human", "json"]) {
     const args = format === "json" ? ["-o", "json"] : [];
     const conflict = await run(["auth", "status", ...args], {
-      DH_SERVER: address,
-      DH_PSK: "one",
-      DH_PASSWORD: "two",
+      DH_CLI_SERVER: address,
+      DH_CLI_PSK: "one",
+      DH_CLI_PASSWORD: "two",
     });
     expect(conflict.code).toBe(2);
     expect(conflict.stderr).not.toMatch(

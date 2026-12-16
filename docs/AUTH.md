@@ -25,12 +25,12 @@ dh auth                            # list profiles; ● marks the default
 
 Global flags, accepted by every command:
 
-| Flag               | Effect                                                     |
-| ------------------ | ---------------------------------------------------------- |
-| `--profile <name>` | Use this profile instead of the default (env `DH_PROFILE`) |
-| `-o json`          | Print results as JSON ([JSON output](#json-output))        |
+| Flag               | Effect                                                                                           |
+| ------------------ | ------------------------------------------------------------------------------------------------ |
+| `--profile <name>` | Use this profile instead of the default (env `DH_CLI_PROFILE`)                                   |
+| `-o json`          | Print results as JSON ([JSON output](#json-output))                                              |
 | `-o silent`        | Suppress results and progress; keep warnings, errors and required sign-in instructions on stderr |
-| `--no-prompt`      | Never prompt; fail with the flag to pass instead           |
+| `--no-prompt`      | Never prompt; fail with the flag to pass instead                                                 |
 
 In a terminal, `dh` asks for anything the flags leave out: the server, the
 method when the server offers more than one, the username, and the password.
@@ -138,7 +138,7 @@ an environment variable, or type them at the prompt.
   ([Where profiles are stored](#where-profiles-are-stored)).
 
 ```sh
-dh auth login localhost:10000 --method psk --psk-env DH_PSK
+dh auth login localhost:10000 --method psk --psk-env DH_CLI_PSK
 printf '%s' "$PSK" | dh auth login localhost:10000 --method psk --psk-stdin
 ```
 
@@ -152,8 +152,8 @@ again as the same combination updates that profile instead of adding a new one.
 - **Default:** your first profile becomes the default. Later logins ask
   `Make this the default? (y/N)`. `--default` or `--no-default` answers without
   asking. Without a terminal, the new profile isn't made the default.
-- **Which profile a command uses:** `--profile`, then `DH_PROFILE`, then
-  `DH_SERVER` ([Environment-only sign-in](#environment-only-sign-in)), then the
+- **Which profile a command uses:** `--profile`, then `DH_CLI_PROFILE`, then
+  `DH_CLI_SERVER` ([Environment-only sign-in](#environment-only-sign-in)), then the
   default.
 - **Several accounts on one server:** sign in once per account. Each gets its
   own profile, e.g. `dhe.example.com:alice` and `dhe.example.com:bob`. Switch
@@ -179,7 +179,7 @@ On Windows the directory is `%APPDATA%\Deephaven\cli`. Builds on other release
 channels use a sibling folder named after the channel, such as `cli-rc` or
 `cli-alpha-<id>`, so they can't break a working `release` setup. Dev builds (run
 from source or built locally) use `cli-dev`. Each folder starts empty, and
-logging out in one never revokes another's keys. Set `DH_CONFIG_DIR` to use
+logging out in one never revokes another's keys. Set `DH_CLI_CONFIG_DIR` to use
 another directory; it replaces the folder for every channel, so builds that
 share a value share profiles and keys.
 
@@ -279,46 +279,46 @@ available, appears in `detail` (up to 200 characters):
 }
 ```
 
-| Exit | Code                     | Meaning                                                       | What to do                              |
-| ---- | ------------------------ | ------------------------------------------------------------- | --------------------------------------- |
-| 1    | `internal`               | Bug in `dh`                                                   | Rerun with `DH_DEBUG=1` and report it   |
-| 2    | `usage`                  | Bad arguments, or input needed without a terminal             | Pass the flag named in the message      |
-| 3    | `cancelled`              | You pressed Ctrl-C or declined a confirmation                 | —                                       |
-| 4    | `auth_required`          | No profile                                                    | `dh auth login`                         |
-| 4    | `auth_failed`            | The server rejected the credentials during login              | Check the credentials and try again     |
-| 4    | `auth_expired`           | The server rejected a saved profile's credentials             | `dh auth login --profile <name>`        |
-| 4    | `credential_unavailable` | The profile's env var or key file is missing                  | Set the variable or restore the file    |
-| 4    | `key_upload_failed`      | Uploading this computer's key to the Enterprise server failed | See [Enterprise](#enterprise)           |
+| Exit | Code                     | Meaning                                                       | What to do                                      |
+| ---- | ------------------------ | ------------------------------------------------------------- | ----------------------------------------------- |
+| 1    | `internal`               | Bug in `dh`                                                   | Rerun with `DH_CLI_DEBUG=1` and report it       |
+| 2    | `usage`                  | Bad arguments, or input needed without a terminal             | Pass the flag named in the message              |
+| 3    | `cancelled`              | You pressed Ctrl-C or declined a confirmation                 | —                                               |
+| 4    | `auth_required`          | No profile                                                    | `dh auth login`                                 |
+| 4    | `auth_failed`            | The server rejected the credentials during login              | Check the credentials and try again             |
+| 4    | `auth_expired`           | The server rejected a saved profile's credentials             | `dh auth login --profile <name>`                |
+| 4    | `credential_unavailable` | The profile's env var or key file is missing                  | Set the variable or restore the file            |
+| 4    | `key_upload_failed`      | Uploading this computer's key to the Enterprise server failed | See [Enterprise](#enterprise)                   |
 | 4    | `migration_failed`       | Some legacy config entries weren't migrated                   | Fix the problems listed, then `dh auth migrate` |
-| 5    | `server_unreachable`     | Network or TLS failure, or no server at the address           | Check the address, VPN and certificates |
-| 5    | `server_unsupported`     | Not a supported Deephaven server, or unsafe to load from      | Use `https://` or a local server        |
+| 5    | `server_unreachable`     | Network or TLS failure, or no server at the address           | Check the address, VPN and certificates         |
+| 5    | `server_unsupported`     | Not a supported Deephaven server, or unsafe to load from      | Use `https://` or a local server                |
 
 ### Environment-only sign-in
 
-For CI and containers: set `DH_SERVER` and the credentials, and `dh` signs in
+For CI and containers: set `DH_CLI_SERVER` and the credentials, and `dh` signs in
 from those without reading or writing the config directory.
 
 ```sh
-DH_SERVER=localhost:10000 DH_PSK=… dh auth status -o json
+DH_CLI_SERVER=localhost:10000 DH_CLI_PSK=… dh auth status -o json
 ```
 
-| Variable              | Use                                                    |
-| --------------------- | ------------------------------------------------------ |
-| `DH_SERVER`           | Server address ([Server addresses](#server-addresses)) |
-| `DH_USERNAME`         | Username (Enterprise, Community basic)                 |
-| `DH_PASSWORD`         | Password                                               |
-| `DH_PSK`              | Community pre-shared key                               |
-| `DH_PRIVATE_KEY_FILE` | Enterprise key file                                    |
-| `DH_AUTH_HANDLER`     | Community custom handler class                         |
-| `DH_AUTH_TOKEN`       | Community custom token                                 |
-| `DH_OPERATE_AS`       | Enterprise operate-as user                             |
-| `DH_CA_CERT`          | CA certificate file                                    |
+| Variable                  | Use                                                    |
+| ------------------------- | ------------------------------------------------------ |
+| `DH_CLI_SERVER`           | Server address ([Server addresses](#server-addresses)) |
+| `DH_CLI_USERNAME`         | Username (Enterprise, Community basic)                 |
+| `DH_CLI_PASSWORD`         | Password                                               |
+| `DH_CLI_PSK`              | Community pre-shared key                               |
+| `DH_CLI_PRIVATE_KEY_FILE` | Enterprise key file                                    |
+| `DH_CLI_AUTH_HANDLER`     | Community custom handler class                         |
+| `DH_CLI_AUTH_TOKEN`       | Community custom token                                 |
+| `DH_CLI_OPERATE_AS`       | Enterprise operate-as user                             |
+| `DH_CLI_CA_CERT`          | CA certificate file                                    |
 
 - The method follows from which secret is set. None set → anonymous.
-- Setting more than one of `DH_PASSWORD`, `DH_PSK`, `DH_PRIVATE_KEY_FILE` and
-  `DH_AUTH_TOKEN` is a usage error.
+- Setting more than one of `DH_CLI_PASSWORD`, `DH_CLI_PSK`, `DH_CLI_PRIVATE_KEY_FILE` and
+  `DH_CLI_AUTH_TOKEN` is a usage error.
 - An Enterprise password is used to sign in on every command.
-- `--profile` or `DH_PROFILE` takes priority over `DH_SERVER`.
+- `--profile` or `DH_CLI_PROFILE` takes priority over `DH_CLI_SERVER`.
 
 ## Migrating an old config
 
@@ -358,20 +358,20 @@ prints what it's waiting on for each server:
 ## Certificates and proxies
 
 - `--ca-cert <file>` trusts that CA for the server, and `dh` remembers it with
-  the server. `DH_CA_CERT` does the same for environment-only sign-in.
+  the server. `DH_CLI_CA_CERT` does the same for environment-only sign-in.
 - `HTTPS_PROXY` and `NO_PROXY` apply to finding the server and downloading its
   client library. The connection to the server itself doesn't use a proxy.
 
 ## Environment variables
 
-| Variable                               | Effect                                                                                               |
-| -------------------------------------- | ---------------------------------------------------------------------------------------------------- |
-| `DH_PROFILE`                           | Profile to use, like `--profile`                                                                     |
-| `DH_CONFIG_DIR`                        | Config directory (default `~/.deephaven/cli`, or a [folder per channel](#where-profiles-are-stored)) |
-| `DH_TIMEOUT`                           | Seconds to wait for connecting and non-SSO sign-in (default 30)                                      |
-| `DH_DEBUG`                             | Set to `1` for client library logs (on stderr) and internal error details; unset, empty, or `0` disables them. Other nonempty values also enable them. |
-| `DH_SERVER`, …                         | Environment-only sign-in ([above](#environment-only-sign-in))                                        |
-| `DH_MCP_CONFIG_FILE`, `DH_AI_DATA_DIR` | Where to look for an old config to migrate                                                           |
+| Variable                               | Effect                                                                                                                                                 |
+| -------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `DH_CLI_PROFILE`                       | Profile to use, like `--profile`                                                                                                                       |
+| `DH_CLI_CONFIG_DIR`                    | Config directory (default `~/.deephaven/cli`, or a [folder per channel](#where-profiles-are-stored))                                                   |
+| `DH_CLI_TIMEOUT`                       | Seconds to wait for connecting and non-SSO sign-in (default 30)                                                                                        |
+| `DH_CLI_DEBUG`                         | Set to `1` for client library logs (on stderr) and internal error details; unset, empty, or `0` disables them. Other nonempty values also enable them. |
+| `DH_CLI_SERVER`, …                     | Environment-only sign-in ([above](#environment-only-sign-in))                                                                                          |
+| `DH_MCP_CONFIG_FILE`, `DH_AI_DATA_DIR` | Where to look for an old config to migrate                                                                                                             |
 
 ## Troubleshooting
 
@@ -381,7 +381,7 @@ prints what it's waiting on for each server:
 | `Could not reach <host>:<port> to upload this computer's key` | Connect to the network the server's ACL write server is on (for example, the VPN)          |
 | `… rejected this computer's key (HTTP 400)`                   | The hint shows the server's reason                                                         |
 | `The server rejected the saved credentials for "<profile>"`   | The key was deleted or the user disabled. Run `dh auth login --profile <profile>`          |
-| `Profile "<profile>" needs DH_PSK set`                        | Set the variable the profile was saved with, or sign in again without `--psk-env`          |
+| `Profile "<profile>" needs DH_CLI_PSK set`                    | Set the variable the profile was saved with, or sign in again without `--psk-env`          |
 | `… can be read by other users`                                | `chmod 600 ~/.deephaven/cli/credentials.json`                                              |
 | `Input needed: pass <flag>`                                   | Running without a terminal; pass that flag                                                 |
 | SSO keeps signing in as the wrong account                     | Choose the account in your identity provider, or sign out of it first; use `--expect-user` |

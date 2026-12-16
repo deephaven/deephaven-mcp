@@ -16,8 +16,8 @@ is saved as a profile, and one profile is the default.
 | `dh auth status`                  | Check the profile against its server.                                                                                               |
 | `dh auth migrate [--from <path>]` | Migrate a legacy config.                                                                                                            |
 
-Global flags: `--profile <name>` (env `DH_PROFILE`), `-o json`, `--no-input`.
-Env: `DH_TIMEOUT` (connect + non-SSO login, default 30 s →
+Global flags: `--profile <name>` (env `DH_CLI_PROFILE`), `-o json`, `--no-input`.
+Env: `DH_CLI_TIMEOUT` (connect + non-SSO login, default 30 s →
 `server_unreachable`).
 
 ## Login
@@ -89,7 +89,7 @@ $ dh auth login
 - Profile = server + user, plus an optional operate-as user.
 - Default name: `<host>:<user>`, or `<host>:<user>/<operateAs>`. Add the port if
   two names collide. Names can be renamed.
-- Profile used by a command: `--profile` → `DH_PROFILE` → `DH_SERVER` (§
+- Profile used by a command: `--profile` → `DH_CLI_PROFILE` → `DH_CLI_SERVER` (§
   Environment-only auth) → default. None of them → `auth_required`.
 - Re-login replaces a `dh`-generated key and deletes the old one on the server.
 - Only `dh`-generated keys are revoked or deleted. `--private-key-file` keys are
@@ -108,7 +108,7 @@ $ dh auth login
 | DHC custom               | Handler and token, or an env var name (`--token-env`)                    |
 
 - Directory: `~/.deephaven/cli/` (`%APPDATA%\Deephaven\cli\` on Windows).
-  Override with `DH_CONFIG_DIR`.
+  Override with `DH_CLI_CONFIG_DIR`.
 - `config.json`: servers and profiles.
 - `credentials.json`: secrets, owner-only (mode 0600; Windows: owner-only ACL).
   Refused if others can read it.
@@ -149,27 +149,27 @@ Exit codes: 0 ok, 1 internal error, 2 usage, 3 cancelled, 4 auth, 5 server. With
 | `--default`, `--no-default`                                           | Set / don't set as default; skip the prompt     |
 | `--yes`                                                               | Accept confirmation prompts                     |
 
-- Library logs only appear with `DH_DEBUG`.
+- Library logs only appear with `DH_CLI_DEBUG`.
 - `dh` (no args): help and login status.
 - `dh agents`: command tree, flags and error codes, as JSON.
 
 ### Environment-only auth
 
-For CI and containers. Applies when `DH_SERVER` is the selected source (§
+For CI and containers. Applies when `DH_CLI_SERVER` is the selected source (§
 Profiles). Then only these variables are used, and the config directory is not
 read or written.
 
-| Var                   | Purpose                                 |
-| --------------------- | --------------------------------------- |
-| `DH_SERVER`           | Server address (§ Server address rules) |
-| `DH_USERNAME`         | Username                                |
-| `DH_PASSWORD`         | Password (DHE or DHC)                   |
-| `DH_PSK`              | DHC PSK                                 |
-| `DH_PRIVATE_KEY_FILE` | DHE key file                            |
-| `DH_AUTH_HANDLER`     | DHC custom handler class                |
-| `DH_AUTH_TOKEN`       | DHC custom token                        |
-| `DH_OPERATE_AS`       | DHE operate-as user                     |
-| `DH_CA_CERT`          | CA cert file                            |
+| Var                       | Purpose                                 |
+| ------------------------- | --------------------------------------- |
+| `DH_CLI_SERVER`           | Server address (§ Server address rules) |
+| `DH_CLI_USERNAME`         | Username                                |
+| `DH_CLI_PASSWORD`         | Password (DHE or DHC)                   |
+| `DH_CLI_PSK`              | DHC PSK                                 |
+| `DH_CLI_PRIVATE_KEY_FILE` | DHE key file                            |
+| `DH_CLI_AUTH_HANDLER`     | DHC custom handler class                |
+| `DH_CLI_AUTH_TOKEN`       | DHC custom token                        |
+| `DH_CLI_OPERATE_AS`       | DHE operate-as user                     |
+| `DH_CLI_CA_CERT`          | CA cert file                            |
 
 - Method: from the secret var that is set. None set → anonymous.
 - More than one secret var set → usage error.
@@ -239,7 +239,7 @@ Dependencies: `@deephaven-enterprise/auth-nodejs`, `@deephaven/jsapi-nodejs`
 - CA cert: re-run `dh` with `NODE_EXTRA_CA_CERTS` set (added to any the user
   already set), which covers `fetch` and the transport.
 - Proxy: `fetch` honors `HTTPS_PROXY`; the transport doesn't yet.
-- Timeouts: race connect + non-SSO login against `DH_TIMEOUT`. On timeout,
+- Timeouts: race connect + non-SSO login against `DH_CLI_TIMEOUT`. On timeout,
   discard the client.
 - Command name: `"name"` in `package.json`, the only place it is set.
 - Build: bake `--experimental-http2-fetch` into the binary; the ACL write server

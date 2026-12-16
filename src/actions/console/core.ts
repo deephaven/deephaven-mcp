@@ -31,7 +31,7 @@ export async function connectCorePlusWorker(
     dhe,
     client,
     workerKinds,
-    // The vendor loader does not validate redirect destinations or use DH_TIMEOUT.
+    // The vendor loader does not validate redirect destinations or use DH_CLI_TIMEOUT.
     (url) => loadCorePlusApi(url, session.cacheRoot, timeoutMs()),
     (...args) => {
       // The manager can finish fetching a worker token after it is disposed.

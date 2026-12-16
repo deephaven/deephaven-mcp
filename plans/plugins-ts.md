@@ -84,4 +84,4 @@ the PR column; PR 6 links one PR in each repo.
   `>=3.2.0` shows as `unsupported`. Candidates: skip the check on the `dev`
   channel, or keep `package.json` at the next release's version.
 - **Core follow-up:** Core's development registration doesn't serve
-  `package.json`; ask Core to. Until then authors use `DH_PLUGIN_PACKAGES`.
+  `package.json`; ask Core to. Until then authors use `DH_CLI_PLUGIN_PACKAGES`.

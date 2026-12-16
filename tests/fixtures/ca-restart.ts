@@ -6,7 +6,7 @@ import { setFormat } from "../../src/output.ts";
 const ca = process.env.TEST_RESTART_CA;
 if (!ca) throw new Error("Missing test CA");
 
-if (process.env.DH_LOADED_CA_CERT === ca) {
+if (process.env.DH_CLI_LOADED_CA_CERT === ca) {
   const input = await Bun.stdin.text();
   console.log(JSON.stringify({ args: process.argv.slice(2), input }));
 } else {

@@ -35,7 +35,7 @@ export function err(text: string): void {
   writeSync(2, `${text}\n`);
 }
 
-/** `dh: <text>` on stderr, only under `DH_DEBUG`. */
+/** `dh: <text>` on stderr, only under `DH_CLI_DEBUG`. */
 export function debug(text: string): void {
   if (debugEnabled()) err(`${BIN}: ${text}`);
 }

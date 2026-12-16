@@ -350,7 +350,7 @@ export class PluginSandbox implements BridgeOwner {
       message,
       debugEnabled()
         ? `Plugin stack:\n${pluginStack}`
-        : "Rerun with `DH_DEBUG=1` for the plugin's stack.",
+        : "Rerun with `DH_CLI_DEBUG=1` for the plugin's stack.",
     );
   }
 

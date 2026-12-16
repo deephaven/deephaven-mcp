@@ -48,7 +48,7 @@ channel replaces the manifest and moves the release's tag; the builds it names
 live in the versioned `cli-v…` releases, which never change.
 
 After each command finishes and prints its output (except `--help` and
-`--version`), `dh` checks for an update, at most once per `DH_UPDATE_INTERVAL`.
+`--version`), `dh` checks for an update, at most once per `DH_CLI_UPDATE_INTERVAL`.
 It reads its channel from `dh.meta` beside the executable (else `release`) and
 fetches that channel release's manifest, e.g.
 `https://github.com/deephaven/deephaven-mcp/releases/download/cli-channel-rc/manifest.json`
@@ -118,12 +118,12 @@ saved channel (this replaces the binary when the versions differ, and the next
 normal update puts the saved channel's build back):
 
 ```sh
-DH_UPDATE_URL=https://github.com/deephaven/deephaven-mcp/releases/download/cli-channel-rc/manifest.json \
-  DH_UPDATE_INTERVAL=0 DH_DEBUG=1 dh
+DH_CLI_UPDATE_URL=https://github.com/deephaven/deephaven-mcp/releases/download/cli-channel-rc/manifest.json \
+  DH_CLI_UPDATE_INTERVAL=0 DH_CLI_DEBUG=1 dh
 ```
 
 To leave the main install untouched, install a second copy instead:
-`DH_CHANNEL=rc DH_INSTALL_DIR=~/dh-rc`.
+`DH_CLI_CHANNEL=rc DH_CLI_INSTALL_DIR=~/dh-rc`.
 
 ### Repo setup
 
@@ -170,6 +170,6 @@ to the fork too, to test the rulesets. Make every PR within the fork: GitHub's
 new-PR page defaults the base to the upstream repo, and the release checks
 reject a PR that crosses repos. Merge into `cli-channel/release` once so
 the install scripts exist, install from the fork's
-`releases/download/cli-channel-release/install.sh` with `DH_CHANNEL=rc`, merge
-into `cli-channel/rc` twice, and run `DH_UPDATE_INTERVAL=0 DH_DEBUG=1 dh` to see
+`releases/download/cli-channel-release/install.sh` with `DH_CLI_CHANNEL=rc`, merge
+into `cli-channel/rc` twice, and run `DH_CLI_UPDATE_INTERVAL=0 DH_CLI_DEBUG=1 dh` to see
 it update, with no other overrides.

@@ -1,7 +1,7 @@
 import { expect, test } from "bun:test";
 import { mkdir, mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
-import { join, resolve } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import {
   findLegacy,
   parseV1,
@@ -132,6 +132,54 @@ test("parseV1: reads JSON5, not only JSON with comments", () => {
     method: "psk",
     secret: { literal: "p" },
   });
+});
+
+/** A v2 config tree holding one file, `text` at `path`. */
+async function v2With(path: string, text: string): Promise<string> {
+  const dir = await mkdtemp(join(tmpdir(), "dh-legacy-"));
+  await mkdir(dirname(join(dir, path)), { recursive: true });
+  await writeFile(join(dir, path), text);
+  return dir;
+}
+
+test.each([
+  {
+    path: "community/sessions/dev.json",
+    text: `{
+      // a comment, unquoted keys and a trailing comma
+      host: 'localhost', port: 10000,
+    }`,
+    expected: { items: [{ name: "dev", origin: "http://localhost:10000" }] },
+  },
+  {
+    path: "enterprise/systems/prod.json",
+    text: `{
+      /* a block comment */
+      "connection_json_url": "https://prod.example.com/iris/connection.json",
+    }`,
+    expected: { items: [{ name: "prod", origin: "https://prod.example.com" }] },
+  },
+  {
+    path: "community/settings.json",
+    text: `{ session_creation: {}, // a comment
+    }`,
+    expected: { notImported: ["community session creation"] },
+  },
+])("parseV2: reads $path as JSON5", async ({ path, text, expected }) => {
+  expect(await parseV2(await v2With(path, text))).toMatchObject(expected);
+});
+
+test.each([
+  "community/sessions/bad.json",
+  "enterprise/systems/bad.json",
+  "community/settings.json",
+])("parseV2: an invalid %s fails with its path", async (path) => {
+  const dir = await v2With(path, "{ host: }");
+  const error = parseV2(dir);
+  await expect(error).rejects.toMatchObject({ code: "usage" });
+  await expect(error).rejects.toThrow(
+    `${join(dir, path)} is not valid JSON5: `,
+  );
 });
 
 test("parseV2: key_text from an env var stays a reference", async () => {

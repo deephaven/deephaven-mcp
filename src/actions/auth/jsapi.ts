@@ -60,7 +60,7 @@ function quietLibraries(libraryDir: string): void {
       console[m] = () => {};
     }
   }
-  // Vendor debug logs include worker credentials, even when DH_DEBUG is set.
+  // Vendor debug logs include worker credentials, even when DH_CLI_DEBUG is set.
   // Rebind existing loggers after quieting and keep them below debug level.
   const infoLevel = LoggerLevel.INFO;
   if (infoLevel === undefined) throw new Error("Missing vendor INFO log level");

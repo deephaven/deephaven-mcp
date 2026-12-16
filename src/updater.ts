@@ -18,16 +18,16 @@ export const releasesUrl = (repository: string): string =>
   `https://github.com/${repository}/releases`;
 /**
  * Where a channel's CLIs update from: its channel release's `manifest.json`,
- * or `DH_UPDATE_URL` if set. Baked into every shipped binary; keep this URL and
+ * or `DH_CLI_UPDATE_URL` if set. Baked into every shipped binary; keep this URL and
  * the manifest format stable.
  */
 export function manifestUrl(channel: string): URL {
-  return process.env.DH_UPDATE_URL
-    ? new URL(process.env.DH_UPDATE_URL)
+  return process.env.DH_CLI_UPDATE_URL
+    ? new URL(process.env.DH_CLI_UPDATE_URL)
     : channelManifestUrl(channel);
 }
 
-/** A channel release's `manifest.json`, ignoring `DH_UPDATE_URL`. */
+/** A channel release's `manifest.json`, ignoring `DH_CLI_UPDATE_URL`. */
 export const channelManifestUrl = (channel: string): URL =>
   new URL(
     `${releasesUrl(REPOSITORY)}/download/cli-channel-${channel}/manifest.json`,
@@ -128,9 +128,9 @@ export async function stageExecutable(binary: Uint8Array): Promise<Staged> {
   };
 }
 
-/** Minimum time between update checks: `$DH_UPDATE_INTERVAL` hours, else the default. */
+/** Minimum time between update checks: `$DH_CLI_UPDATE_INTERVAL` hours, else the default. */
 function intervalMs(): number {
-  const raw = process.env.DH_UPDATE_INTERVAL;
+  const raw = process.env.DH_CLI_UPDATE_INTERVAL;
   const hours = raw ? Number(raw) : NaN;
   const valid = Number.isFinite(hours) && hours >= 0;
   return (valid ? hours : DEFAULT_INTERVAL_HOURS) * 3_600_000;
@@ -194,7 +194,7 @@ export async function download(
 /**
  * Runs after every command in a compiled binary: if a check is due, fetches
  * the followed channel's manifest and installs its build if its version
- * differs from the installed one in dh.meta. `DH_AUTO_UPDATE=off` disables it;
+ * differs from the installed one in dh.meta. `DH_CLI_AUTO_UPDATE=off` disables it;
  * `dev` builds never update.
  */
 export async function autoUpdate(): Promise<void> {
@@ -205,7 +205,7 @@ export async function autoUpdate(): Promise<void> {
     await rm(`${process.execPath}.old`).catch(() => {});
   }
   if (CHANNEL === DEV_CHANNEL) return;
-  if (process.env.DH_AUTO_UPDATE === "off") return;
+  if (process.env.DH_CLI_AUTO_UPDATE === "off") return;
   const meta = await readMeta();
   if (!(await claimCheck(meta.lastUpdateCheck))) return;
 

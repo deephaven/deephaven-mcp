@@ -24,7 +24,7 @@ New module (e.g. `src/channel.ts`), imported by the CLI and the scripts.
 - Valid: `/^[a-z][a-z0-9-]*$/`, at most 40 characters.
 - `release` is the default channel; its versions have no suffix.
 - `dev` is reserved for builds run from source or built locally. It can never
-  be published or followed: publishing to `cli-channel/dev`, `DH_CHANNEL=dev`
+  be published or followed: publishing to `cli-channel/dev`, `DH_CLI_CHANNEL=dev`
   and `dh channel use dev` are all errors.
 
 **Tags**
@@ -210,12 +210,12 @@ it runs even when `release-source` fails:
 
 **`install.sh` / `install.ps1`**
 
-- `DH_CHANNEL`, default `release`, validated like a channel name (`dev`
+- `DH_CLI_CHANNEL`, default `release`, validated like a channel name (`dev`
   rejected) before any download.
   - Gotcha: macOS `sh` is bash, where `[a-z]` in a `case` pattern follows the
     locale and matches uppercase. Spell the letters out
     (`abcdefghijklmnopqrstuvwxyz`) so `Rc` is rejected.
-- Without `DH_INSTALL_VERSION`: fetch
+- Without `DH_CLI_INSTALL_VERSION`: fetch
   `$REPO_URL/releases/download/cli-channel-$CHANNEL/manifest.json`. 404 → exit
   non-zero with `dh: no channel <channel> at <repo>`.
   - `sh`: read the version with
@@ -224,7 +224,7 @@ it runs even when `release-source` fails:
     `TAG=cli-v$version`, then continue as today with the binary and
     `SHA256SUMS` from `releases/download/$TAG/`.
   - `ps1`: install from the manifest as today.
-- `DH_INSTALL_VERSION` accepts `3.1.1`, `v3.1.1` or `cli-v3.1.1` (pre-releases
+- `DH_CLI_INSTALL_VERSION` accepts `3.1.1`, `v3.1.1` or `cli-v3.1.1` (pre-releases
   too) and normalizes to `cli-v…`.
 - After installing, always write the metadata file fresh:
   `{"channel":"<channel>","version":"<version>"}` to `<dir>/dh.meta`
@@ -250,7 +250,7 @@ it runs even when `release-source` fails:
   channel `release`, check due. A missing or invalid `version` (not
   `semver.valid`) is unknown, which differs from every manifest version, so
   the next check installs the channel's build. Never fail a command over it;
-  log the reason under `DH_DEBUG`.
+  log the reason under `DH_CLI_DEBUG`.
 - Writes: hold `<path>.lock` (the `withFileLock` helper `Store.update()` uses)
   around the whole read, change and rename, so the updater's
   `lastUpdateCheck` write can't undo a concurrent `dh channel use`. Read,
@@ -263,12 +263,12 @@ it runs even when `release-source` fails:
 
 - Builds with `CHANNEL === "dev"` never auto-update (like running from source
   today).
-- Channel: `channel` from the metadata file, else `release`. `DH_CHANNEL` is
+- Channel: `channel` from the metadata file, else `release`. `DH_CLI_CHANNEL` is
   not read.
-- Manifest URL: `DH_UPDATE_URL` if non-empty (unchanged), else
+- Manifest URL: `DH_CLI_UPDATE_URL` if non-empty (unchanged), else
   `https://github.com/<REPOSITORY>/releases/download/cli-channel-<channel>/manifest.json`.
 - Throttle on `lastUpdateCheck` instead of `<exe>.last-update-check`, still
-  written before fetching. `DH_UPDATE_INTERVAL` and `DH_AUTO_UPDATE=off` are
+  written before fetching. `DH_CLI_UPDATE_INTERVAL` and `DH_CLI_AUTO_UPDATE=off` are
   unchanged.
 - Install when `manifest.version` differs from `dh.meta`'s `version` (not the
   running process's `VERSION`, which is stale once another dh has swapped the
@@ -280,8 +280,8 @@ it runs even when `release-source` fails:
   - Auto-update: under the lock, re-read `dh.meta` and replace the executable
     only if its `channel` and `version` are still the ones the update started
     from; otherwise (a concurrent `dh channel use`) skip the swap and log it
-    under `DH_DEBUG`. If
-    the lock is busy, skip rather than wait. With `DH_UPDATE_URL` set, the
+    under `DH_CLI_DEBUG`. If
+    the lock is busy, skip rather than wait. With `DH_CLI_UPDATE_URL` set, the
     manifest's channel is the saved one.
   - `dh channel use`: write the staged executable and the `dh.meta` temp file
     first; then, under the lock (waiting for it), rename both into place. If
@@ -293,12 +293,12 @@ it runs even when `release-source` fails:
     a failed download changes none of them, so the installed build always
     belongs to the saved channel and matches the saved version.
 - Expose a forced check for `dh channel use`: ignores the throttle and
-  `DH_AUTO_UPDATE`, reports `{ from, to }` or "already current", throws on
+  `DH_CLI_AUTO_UPDATE`, reports `{ from, to }` or "already current", throws on
   failure.
 
 **Per-channel config** (`configDir()` in `src/actions/auth/store.ts`)
 
-- `DH_CONFIG_DIR` if set (unchanged).
+- `DH_CLI_CONFIG_DIR` if set (unchanged).
 - Else the base folder (`~/.deephaven`, or `%APPDATA%\Deephaven` on Windows)
   plus `cli` when `CHANNEL === "release"`, else `cli-<CHANNEL>`
   (`cli-rc`, `cli-alpha-bar`, `cli-dev`).
@@ -311,7 +311,7 @@ it runs even when `release-source` fails:
     No other channel is ever listed, and the releases API is never called:
     alpha channels must not be advertised to people or agents.
   - Versions: fetch each row's channel manifest (the updater's
-    `cli-channel-<channel>/manifest.json` URL, ignoring `DH_UPDATE_URL`) in
+    `cli-channel-<channel>/manifest.json` URL, ignoring `DH_CLI_UPDATE_URL`) in
     parallel, with the updater's manifest timeout. 404 → `not published`; any
     other failure → `?`.
   - Human: one line per row, `● ` (green, as in `dh auth`) on the followed
@@ -320,7 +320,7 @@ it runs even when `release-source` fails:
     `! Couldn't check <names, comma-separated>.` If the running build's
     `CHANNEL` differs from the followed channel, add
     `! Running <VERSION> from the <CHANNEL> channel, not <channel>.`
-    (`…, not <channel>; auto-update is off.` with `DH_AUTO_UPDATE=off`) and the
+    (`…, not <channel>; auto-update is off.` with `DH_CLI_AUTO_UPDATE=off`) and the
     indented hint `` Run `dh channel use <channel>` to install <channel>'s build now. ``
     Always exits 0.
   - On a `dev` build: `dev (never updates)`, without reading the metadata file
@@ -344,7 +344,7 @@ it runs even when `release-source` fails:
      → `usage` error `dh channel use needs an installed dh`, with a hint to
      install it. Dev builds are never replaced, like auto-update.
   3. Fetch the channel's manifest (the same URL `dh channel` uses, ignoring
-     `DH_UPDATE_URL`). 404 → new error code `channel_not_found`
+     `DH_CLI_UPDATE_URL`). 404 → new error code `channel_not_found`
      (exit 2, "No published build on that channel"); network failure →
      `server_unreachable`. Nothing is saved on failure.
   4. If the version differs from `dh.meta`'s `version`, download and verify
@@ -403,8 +403,8 @@ Developer Guide records it.
 
 ## Out of scope
 
-- A pin saved in `dh.meta`; pinning is `DH_INSTALL_VERSION` plus
-  `DH_AUTO_UPDATE=off`.
+- A pin saved in `dh.meta`; pinning is `DH_CLI_INSTALL_VERSION` plus
+  `DH_CLI_AUTO_UPDATE=off`.
 - A `dh update` command; `dh channel use <channel>` updates on demand.
 - Markdown linting for the v3 docs.
 
@@ -444,9 +444,9 @@ name, so `bun test -t channels-<pr>` runs them all.
       hotfix's branch, and passes once it's there.
 - [x] **channels-pub-6** The install scripts (`install.sh`, `install.ps1`) match
       Installing on a channel in `docs/CHANNELS.md`: `release` by default;
-      `DH_CHANNEL` picks the channel and is saved in `dh.meta`; an unpublished
+      `DH_CLI_CHANNEL` picks the channel and is saved in `dh.meta`; an unpublished
       channel fails with `no channel`; an invalid name or `dev` fails before any
-      download; `DH_INSTALL_VERSION` accepts `3.1.1`, `v3.1.1` and `cli-v3.1.1`.
+      download; `DH_CLI_INSTALL_VERSION` accepts `3.1.1`, `v3.1.1` and `cli-v3.1.1`.
 - [x] **channels-pub-7** (Manual) Publishing works end to end on a fork with the
       repo setup applied, with every PR made within the fork (GitHub's new-PR
       page defaults the base to the upstream repo; switch it to the fork):
@@ -503,7 +503,7 @@ Windows.
 
 - [x] **channels-cli-1** Auto-update matches How the CLI updates in
       `docs/RELEASE_ARCHITECTURE.md`: it follows the channel in `dh.meta`, else
-      `release`; with `DH_UPDATE_URL` set, installs from that manifest and leaves
+      `release`; with `DH_CLI_UPDATE_URL` set, installs from that manifest and leaves
       `dh.meta`'s channel unchanged; installs whenever the version differs,
       lower included; treats a
       bad `dh.meta` as `release`; throttles on `lastUpdateCheck`; re-checks the
@@ -519,26 +519,26 @@ Windows.
         and adds the followed channel only when it is neither (an install
         following `alpha-bar` shows three rows; one following `rc` shows two);
         an unpublished channel shows `not published` and an unreachable one `?`
-        with the note, and the command still exits 0; `DH_UPDATE_URL` doesn't
+        with the note, and the command still exits 0; `DH_CLI_UPDATE_URL` doesn't
         change the listed versions.
       - `dh channel use`: a failed manifest fetch or a failed download leaves
         `dh.meta` and the executable unchanged (unit test: a stubbed download
         fails, and `dh.meta` still has the old channel); dev builds refuse it;
-        `DH_UPDATE_URL` doesn't change what it installs.
+        `DH_CLI_UPDATE_URL` doesn't change what it installs.
       - No help text or `dh agents` entry names a specific alpha channel
         (nothing matches `/alpha-[a-z0-9]/`; the `alpha-<id>` placeholder is
         fine).
 - [x] **channels-cli-3** Config folders match Config per channel in
       `docs/RELEASE_ARCHITECTURE.md`: `cli` on `release`, `cli-<channel>` on
-      other channels, `cli-dev` on dev builds; `DH_CONFIG_DIR` overrides all of
+      other channels, `cli-dev` on dev builds; `DH_CLI_CONFIG_DIR` overrides all of
       them.
 - [x] **channels-cli-4** Non-release builds show `Channel: <channel> (config
       <dir>)` in `dh --help`; `dh -o json` includes `channel`; `dh agents` lists
       `channel`, `channel use` and `channel_not_found`.
 - [ ] **channels-cli-5** (Manual) Installing and updating work end to end on the
       fork from channels-pub-7:
-  1. Install with `DH_CHANNEL=rc`; `dh --help` shows `Channel: rc`; merge
-     another PR into rc and `DH_UPDATE_INTERVAL=0 dh` updates to the new build.
+  1. Install with `DH_CLI_CHANNEL=rc`; `dh --help` shows `Channel: rc`; merge
+     another PR into rc and `DH_CLI_UPDATE_INTERVAL=0 dh` updates to the new build.
   2. `dh channel use release` on the rc install switches immediately.
 - [ ] **channels-cli-6** (Manual) Repo setup is applied to the real repo.
 - [x] **channels-cli-7** The docs match the implementation.

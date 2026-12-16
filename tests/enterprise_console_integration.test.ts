@@ -18,11 +18,11 @@ async function run(
   const result = await spawn(
     [...CLI, ...args, "-o", "json", "--no-prompt"],
     {
-      DH_CONFIG_DIR: dir,
-      DH_AUTO_UPDATE: "off",
-      DH_DEBUG: undefined,
-      DH_PROFILE: undefined,
-      DH_SERVER: undefined,
+      DH_CLI_CONFIG_DIR: dir,
+      DH_CLI_AUTO_UPDATE: "off",
+      DH_CLI_DEBUG: undefined,
+      DH_CLI_PROFILE: undefined,
+      DH_CLI_SERVER: undefined,
       ...env,
     },
     stdin,

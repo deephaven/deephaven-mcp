@@ -435,7 +435,7 @@ describe("sandbox-6: errors", () => {
     expect(result).toEqual([true, "Table already closed"]);
   });
 
-  it("fails with an uncaught error's message, and the stack with DH_DEBUG=1", async () => {
+  it("fails with an uncaught error's message, and the stack with DH_CLI_DEBUG=1", async () => {
     const body = "run(ctx) { ctx.fetch(); }";
     const args = [
       {
@@ -447,15 +447,17 @@ describe("sandbox-6: errors", () => {
     const quiet = await failure(run(body, args));
     expect(quiet.code).toBe("plugin_failed");
     expect(quiet.message).toBe("no such table");
-    expect(quiet.hint).toBe("Rerun with `DH_DEBUG=1` for the plugin's stack.");
+    expect(quiet.hint).toBe(
+      "Rerun with `DH_CLI_DEBUG=1` for the plugin's stack.",
+    );
 
-    process.env.DH_DEBUG = "1";
+    process.env.DH_CLI_DEBUG = "1";
     try {
       const debug = await failure(run(body, args));
       expect(debug.hint).toStartWith("Plugin stack:\n");
       expect(debug.hint).toContain("plugin.js");
     } finally {
-      delete process.env.DH_DEBUG;
+      delete process.env.DH_CLI_DEBUG;
     }
   });
 });

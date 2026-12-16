@@ -1,13 +1,13 @@
 #!/bin/sh
 # Installs the Deephaven CLI: curl -fsSL https://github.com/deephaven/deephaven-mcp/releases/download/cli-channel-release/install.sh | sh
-# On another release channel: ... | DH_CHANNEL=rc sh
+# On another release channel: ... | DH_CLI_CHANNEL=rc sh
 set -eu
 
 # Rewritten from package.json "name" by scripts/release.ts.
 BIN=dh
 
-REPO_URL="${DH_INSTALL_REPO_URL:-https://github.com/deephaven/deephaven-mcp}"
-CHANNEL="${DH_CHANNEL:-release}"
+REPO_URL="${DH_CLI_INSTALL_REPO_URL:-https://github.com/deephaven/deephaven-mcp}"
+CHANNEL="${DH_CLI_CHANNEL:-release}"
 # Same rules as src/channel.ts; dev is reserved for builds run from source.
 # Letters spelled out: in bash (macOS sh), [a-z] follows the locale and matches uppercase.
 lower=abcdefghijklmnopqrstuvwxyz
@@ -25,7 +25,7 @@ if [ -n "${CHANNEL_INVALID:-}" ] || [ "${#CHANNEL}" -gt 40 ]; then
   exit 1
 fi
 # Must be user-writable, or auto-update can't replace the binary.
-DIR="${DH_INSTALL_DIR:-$HOME/.local/bin}"
+DIR="${DH_CLI_INSTALL_DIR:-$HOME/.local/bin}"
 # Made absolute now, because the script later cd's into a temp directory.
 case "$DIR" in /*) ;; *) DIR="$PWD/$DIR" ;; esac
 
@@ -68,9 +68,9 @@ trap 'rm -rf "$tmp"' EXIT
 cd "$tmp"
 
 # Pin one tag so the binary and checksums come from the same release.
-if [ -n "${DH_INSTALL_VERSION:-}" ]; then
+if [ -n "${DH_CLI_INSTALL_VERSION:-}" ]; then
   # Accepts 3.1.1, v3.1.1 or cli-v3.1.1.
-  version="${DH_INSTALL_VERSION#cli-}"
+  version="${DH_CLI_INSTALL_VERSION#cli-}"
   TAG="cli-v${version#v}"
 else
   # The channel release's manifest names its current version.
@@ -148,7 +148,7 @@ add_to_path() {
 case ":$PATH:" in
   *":$DIR:"*) ;;
   *)
-    if [ -n "${DH_INSTALL_NO_MODIFY_PATH:-}" ]; then
+    if [ -n "${DH_CLI_INSTALL_NO_MODIFY_PATH:-}" ]; then
       echo "Add $DIR to your PATH to run $BIN."
     else
       add_to_path
