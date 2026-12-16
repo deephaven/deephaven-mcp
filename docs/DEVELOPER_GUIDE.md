@@ -75,8 +75,8 @@ on that channel; CI computes the version. Why it works this way, and what each
 publish creates, is in [Release architecture](RELEASE_ARCHITECTURE.md).
 
 - **Release candidate:** open a PR from `v3_rewrite` into `cli-channel/rc` and
-  merge it with a merge commit. PRs into every `cli-channel/*` branch use merge
-  commits, never squash.
+  merge it with a merge commit. PRs into `cli-channel/rc` and
+  `cli-channel/release` use merge commits, never squash.
 - **Release:** open a PR from `cli-channel/rc` into `cli-channel/release`. The
   `release-pr` check and the macOS tests must pass; merging publishes.
 - **Experiment:** push a new `cli-channel/alpha-<id>` branch to create the
@@ -121,10 +121,10 @@ change them there, not in GitHub's settings. They are:
 
 - Merge commits allowed for the repo, with a ruleset keeping PRs into `main`
   and `mcp2` squash-only.
-- Branch ruleset on `cli-channel/**`: block force pushes and deletion; require
-  a pull request with 0 approvals and allow only merge commits (no squash or
-  rebase); require the checks `check`, `test (ubuntu-latest)` and
-  `test (windows-latest)`.
+- Branch ruleset on `cli-channel/release` and `cli-channel/rc`: block force
+  pushes and deletion; require a pull request with 0 approvals and allow only
+  merge commits (no squash or rebase); require the checks `check`,
+  `test (ubuntu-latest)` and `test (windows-latest)`.
 - Branch ruleset on `cli-channel/release`: require a pull request with an
   approving review, and require the checks `release-pr` and
   `test (macos-latest)`.
