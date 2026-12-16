@@ -155,6 +155,8 @@ For consistent transcript formatting, use
 `bun .agents/skills/dh-cli-testing/scripts/format-transcript.ts` from the
 repository root. It reads one JSON object from stdin and writes one Markdown
 case to stdout; it does not run commands, redact secrets, or write a report.
+When changing the formatter, run its tests separately with
+`bun test ./.agents/skills/dh-cli-testing/tests/transcript_formatter.test.ts`.
 Review and sanitize every field before passing it in. Do not pipe unchecked
 command output into it or save raw output to a file. For example, with synthetic
 data (the sample error is illustrative, not a complete captured response):

@@ -1,10 +1,7 @@
 import { expect, test } from "bun:test";
 import { resolve } from "node:path";
 
-const script = resolve(
-  import.meta.dir,
-  "../../.agents/skills/dh-cli-testing/scripts/format-transcript.ts",
-);
+const script = resolve(import.meta.dir, "../scripts/format-transcript.ts");
 
 function format(input: unknown) {
   const result = Bun.spawnSync([process.execPath, script], {
