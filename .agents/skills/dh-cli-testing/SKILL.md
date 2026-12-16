@@ -135,19 +135,54 @@ redacted, do not persist it; identify the affected command and limitation. If
 the report cannot be safely persisted, do not write it; explain the limitation
 and provide only a safe summary.
 
-Use this structure in this order. Omit the notes section when there is nothing
-important to add; use `Not available` for missing reproduction details.
+For consistent transcript formatting, use
+`bun .agents/skills/dh-cli-testing/scripts/format-transcript.ts` from the
+repository root. It reads one JSON object from stdin and writes one Markdown
+case to stdout; it does not run commands, redact secrets, or write a report.
+Review and sanitize every field before passing it in. Do not pipe unchecked
+command output into it or save raw output to a file. For example, with synthetic
+data (the sample error is illustrative, not a complete captured response):
+
+```sh
+bun .agents/skills/dh-cli-testing/scripts/format-transcript.ts <<'JSON'
+{
+  "title": "Missing code",
+  "outcome": "PASS",
+  "command": "bun run dev -- console exec --profile localhost:psk -o json --no-prompt",
+  "runnerCommand": "bun --experimental-http2-fetch src/main.ts console exec --profile localhost:psk -o json --no-prompt",
+  "exit": 2,
+  "stderr": {
+    "format": "json",
+    "text": "{\"error\":\"A code source is required\"}"
+  }
+}
+JSON
+```
+
+Provide the actual command and optional runner echo without `$`; `exit` is the
+observed integer status or `null` if unknown. Use `stdout` and/or `stderr`
+objects with `text` and `format` (`json` or `text`); use `text` when JSON
+whitespace is significant. Omit a stream only when it was observed empty; if
+output was unavailable or incomplete, explain that separately in the report.
+Supply the case outcome based on observed
+assertions, not the exit code alone. The formatter labels separately captured
+streams and preserves JSON token spellings. Inspect its result and the final
+rendered report; it does not check completeness, correctness, or confidentiality.
+
+Use this structure in this order. Omit notes unless they add nontrivial,
+test-specific information not already clear from the transcript or summary;
+use `Not available` for missing reproduction details.
 
 ```markdown
 # <short, descriptive scope>
 
-**PASS | FAIL | BLOCKED | MIXED** — <one or two short sentences on outcome>
+<status symbol> **PASS | FAIL | BLOCKED | MIXED** — <one or two short sentences>
 
 ## Transcript
-<terminal-style fenced blocks: commands, output, and brief comments>
+<short status headings and terminal-style fenced blocks>
 
 ## Notes
-<only material findings, blockers, untested risks, or cleanup/remaining state>
+<only nontrivial, test-specific findings, blockers, risks, or remaining state>
 
 ## Reproduction context
 <UTC time; verification/triage; repository, branch or detached HEAD, full
@@ -163,13 +198,28 @@ non-obvious expectations or results, exit statuses, or context. Capture and
 include the complete stdout and stderr of every command, replacing any
 accidentally exposed secrets or sensitive customer data in place; do not
 summarize, truncate, or omit output for brevity.
-Distinguish stdout and stderr and indicate when either is empty. Record each
-command's exit status, or state once if all share the same status. If output is
-unavailable, incomplete, or cannot be safely sanitized, explicitly identify the
-affected command and limitation rather than presenting the transcript as
-complete. Never invent terminal output or present a summary as verbatim output.
-A placeholder is not a literal runnable value: state what the user must
-substitute without exposing the secret. Never present an unrun command as executed.
+Use portable colored symbols such as ✅, ❌, and ⚠️ with text labels for
+outcomes; use ✅ for an expected nonzero exit that meets its assertions.
+Prefer short outcome headings over repetitive `stdout:`, `stderr:`, and
+`[empty]` labels. Show exit statuses only when nonzero; explicitly identify
+timeouts, interruptions, or unknown statuses. An unmarked command exited zero.
+Present each case with the invocation and any runner-echoed command together in
+a language-tagged `sh` code block. Keep all commands outside the indented output
+blockquote, even if a runner echoes its command on stderr. Put only captured
+stdout/stderr in the blockquote, using language-tagged code blocks; identify
+meaningful stderr with a concise label such as `⚠️ **stderr**` and don't label
+empty streams. This keeps commands visibly code-styled and separates them from
+their output. Clearly label an expected error as a passing case rather than a
+failure. Pretty-print JSON when whitespace is not under test; preserve all
+values, ordering, numeric and string representations. Otherwise show it
+verbatim. Do not imply a known interleaving when streams were captured
+separately. Avoid boilerplate about formatting or capture. Do not rely on ANSI
+escapes or renderer-specific HTML for color. If output is unavailable,
+incomplete, or cannot be safely sanitized, explicitly identify the affected
+command and limitation rather than presenting the transcript as complete. Never
+invent terminal output or present a summary as verbatim output. A placeholder
+is not a literal runnable value: state what the user must substitute without
+exposing the secret. Never present an unrun command as executed.
 
 Mark a case PASS only when all its relevant assertions were observed, including
 an expected failure. An unexpected failure is FAIL; an infrastructure or
