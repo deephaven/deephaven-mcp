@@ -88,7 +88,8 @@ export function result(
 ): void {
   if (empty || isSilent()) return;
   if (isJson()) {
-    out(JSON.stringify(json));
+    const value: unknown = typeof json === "function" ? json() : json;
+    out(JSON.stringify(value));
     return;
   }
   const text = human();

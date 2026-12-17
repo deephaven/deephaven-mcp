@@ -85,10 +85,42 @@ test("empty success emits nothing in human or JSON mode", async () => {
   for (const format of ["human", "json"]) {
     const output = await runOutput(
       format,
-      `result(() => { throw new Error("evaluated empty output"); }, null, true);`,
+      `result(
+        () => { throw new Error("evaluated empty human output"); },
+        () => { throw new Error("evaluated empty JSON output"); },
+        true,
+      );`,
     );
     expect(output).toEqual({ stdout: "", stderr: "", code: 0 });
   }
+});
+
+test("result evaluates only the selected lazy output", async () => {
+  const operation = `result(
+    () => { process.stderr.write("human built\\n"); return ["human result"]; },
+    () => { process.stderr.write("json built\\n"); return { value: 1 }; },
+  );`;
+  expect(await runOutput("human", operation)).toEqual({
+    stdout: "human result\n",
+    stderr: "human built\n",
+    code: 0,
+  });
+  expect(await runOutput("json", operation)).toEqual({
+    stdout: '{"value":1}\n',
+    stderr: "json built\n",
+    code: 0,
+  });
+  expect(await runOutput("silent", operation)).toEqual({
+    stdout: "",
+    stderr: "",
+    code: 0,
+  });
+  const failure = await runOutput(
+    "json",
+    `result(() => "", () => { throw new Error("JSON build failed"); });`,
+  );
+  expect(failure.code).not.toBe(0);
+  expect(failure.stderr).toContain("JSON build failed");
 });
 
 test("silent success emits nothing and silent failures stay on stderr", async () => {

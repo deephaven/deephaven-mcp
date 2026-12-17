@@ -150,10 +150,18 @@ Commands share the table renderer. Omitted field ranges use `...`. Omitted row
 ranges use `... N rows omitted ...`. Selection markers belong to rendering
 metadata, not data columns.
 
+Field names that fit within the displayed data column stay on one line;
+otherwise, they wrap at dots. Join header lines to obtain the full path.
+Headers are not truncated.
+
 Long cells are truncated with `…` within the limit; `--truncate 0` shows their
 full values.
-Cells wider than 40 display columns wrap onto aligned continuation lines.
-JSON output is not affected.
+Cells wider than 40 display columns wrap onto aligned continuation lines,
+marked with `/` instead of the left-hand `|`. Tables display null as `null`,
+empty strings as `""`, and absent fields as blank cells. Strings matching
+these markers, or beginning with `"`, are quoted. JSON output is not affected.
+When a table exceeds the known terminal width, a warning suggests ways to
+reduce its width. Redirected output does not include this warning.
 
 ```text
   | status  | ... | owner              |

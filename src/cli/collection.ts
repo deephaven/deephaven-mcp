@@ -14,9 +14,15 @@ function valueAt(record: Record<string, unknown>, path: string): unknown {
   return value;
 }
 
-/** Convert a cell to text, using JSON for objects and blanks for nulls. */
+/** Convert a cell to text, distinguishing null, missing, and empty values. */
 function text(value: unknown): string {
-  if (value === undefined || value === null) return "";
+  if (value === undefined) return "";
+  if (value === null) return "null";
+  if (
+    typeof value === "string" &&
+    (value === "" || value === "null" || value.startsWith('"'))
+  )
+    return JSON.stringify(value);
   if (typeof value === "object") return JSON.stringify(value);
   return String(value);
 }
@@ -39,10 +45,9 @@ function tableCell(value: string): string {
 
 /** Truncate and wrap a cell without splitting graphemes or escaped characters. */
 function displayCell(
-  value: unknown,
+  raw: string,
   limit: number,
 ): { lines: string[]; truncated: boolean } {
-  const raw = text(value);
   const escaped = tableCell(raw);
   const total = Bun.stringWidth(escaped);
   const truncated = limit > 0 && total > limit;
@@ -73,50 +78,67 @@ function displayCell(
   return { lines, truncated };
 }
 
+/** Fit a field path to its data column or wrap it at dots. */
+function headerCell(path: string, dataWidth: number): string[] {
+  const escaped = tableCell(path);
+  if (Bun.stringWidth(escaped) <= dataWidth) return [escaped];
+  const parts = path.split(".");
+  return parts.flatMap(
+    (part, index) =>
+      displayCell(index < parts.length - 1 ? `${part}.` : part, 0).lines,
+  );
+}
+
 /** Render rows and omission markers; selected is an index into the returned items. */
 export function collectionTable(
   shaped: ShapedCollection,
   selected: number | null,
   itemLabel: string,
   truncate = DEFAULT_TRUNCATE,
+  terminalWidth?: number,
 ): string[] {
   const { result, fields, fieldIndexes } = shaped;
-  const headers: string[] = [];
   const columns: (string | null)[] = [];
   let previous = -1;
   for (const index of fieldIndexes) {
     if (index > previous + 1) {
       columns.push(null);
-      headers.push("...");
     }
     const field = fields[index];
     if (field !== undefined) {
       columns.push(field);
-      headers.push(tableCell(field));
     }
     previous = index;
   }
   if (previous < fields.length - 1) {
     columns.push(null);
-    headers.push("...");
   }
   let truncated = false;
   const rows = result.items.map((item) =>
     columns.map((field) => {
       if (field === null) return ["..."];
-      const cell = displayCell(valueAt(item, field), truncate);
+      const cell = displayCell(text(valueAt(item, field)), truncate);
       if (cell.truncated) truncated = true;
       return cell.lines;
     }),
   );
-  const widths = headers.map((header, i) =>
+  const dataWidths = columns.map((_, i) =>
     rows.reduce(
       (width, row) =>
         (row[i] ?? []).reduce(
           (max, cellLine) => Math.max(max, Bun.stringWidth(cellLine)),
           width,
         ),
-      Bun.stringWidth(header),
+      0,
+    ),
+  );
+  const headers = columns.map((field, i) =>
+    field === null ? ["..."] : headerCell(field, dataWidths[i] ?? 0),
+  );
+  const widths = headers.map((header, i) =>
+    header.reduce(
+      (max, cellLine) => Math.max(max, Bun.stringWidth(cellLine)),
+      dataWidths[i] ?? 0,
     ),
   );
   const omittedRows = (count: number) =>
@@ -135,16 +157,27 @@ export function collectionTable(
   );
   const pad = (value: string) =>
     value + " ".repeat(contentWidth - Bun.stringWidth(value));
-  const line = (marker: string, row: string[]) => {
+  const line = (marker: string, row: string[], border = "|") => {
     const cells = row
       .map(
         (cell, i) =>
           cell + " ".repeat((widths[i] ?? 0) - Bun.stringWidth(cell)),
       )
       .join(" | ");
-    return `${marker} | ${pad(cells)} |`;
+    return `${marker} ${border} ${pad(cells)} |`;
   };
-  const output = [line(" ", headers)];
+  const output: string[] = [];
+  const headerHeight = headers.reduce(
+    (max, header) => Math.max(max, header.length),
+    1,
+  );
+  for (let headerLine = 0; headerLine < headerHeight; headerLine++)
+    output.push(
+      line(
+        " ",
+        headers.map((header) => header[headerLine] ?? ""),
+      ),
+    );
   let outputIndex = 0;
   let next = 0;
   for (const range of result.item_ranges) {
@@ -158,6 +191,7 @@ export function collectionTable(
           line(
             rowLine === 0 && outputIndex === selected ? "●" : " ",
             row.map((cell) => cell[rowLine] ?? ""),
+            rowLine === 0 ? "|" : "/",
           ),
         );
       }
@@ -177,6 +211,18 @@ export function collectionTable(
     output.push(
       "Some cells truncated; use --truncate 0 or -o json for full values.",
     );
+  const tableWidth = contentWidth + 6;
+  if (
+    terminalWidth !== undefined &&
+    Number.isFinite(terminalWidth) &&
+    terminalWidth > 0 &&
+    tableWidth > terminalWidth
+  ) {
+    output.push(
+      `Table width: ${tableWidth}; terminal width: ${terminalWidth}.`,
+      "Widen the terminal, select fewer fields with --fields, or use -o json.",
+    );
+  }
   return output;
 }
 

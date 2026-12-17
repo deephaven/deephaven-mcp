@@ -2,6 +2,7 @@ import { expect, spyOn, test } from "bun:test";
 import { Command } from "commander";
 import { shapeCollection } from "../../src/actions/collection/shaping.ts";
 import * as discovery from "../../src/actions/pq/discovery.ts";
+import * as collection from "../../src/cli/collection.ts";
 import { GLOBAL_OPTIONS, registerCommand } from "../../src/cli/command.ts";
 import { CommandLifecycle } from "../../src/cli/lifecycle.ts";
 import { pq } from "../../src/commands/pq/index.ts";
@@ -167,6 +168,7 @@ test("PQ table supports configurable truncation without changing JSON", async ()
     selectedIndex: null,
   });
   const printed = spyOn(output, "result").mockImplementation(() => {});
+  const render = spyOn(collection, "collectionTable");
   try {
     for (const args of [
       [],
@@ -181,6 +183,7 @@ test("PQ table supports configurable truncation without changing JSON", async ()
       registerCommand(root.command("pq"), pq, new CommandLifecycle());
       await root.parseAsync(["pq", ...args], { from: "user" });
     }
+    expect(render).not.toHaveBeenCalled();
     const defaultHuman = printed.mock.calls[0]?.[0]();
     expect(defaultHuman).toContain(`  | ${name.slice(0, 39)}… |`);
     expect(defaultHuman).toContain(
@@ -192,16 +195,68 @@ test("PQ table supports configurable truncation without changing JSON", async ()
     expect(full).toEqual([
       `  | ${"name".padEnd(40)} |`,
       `  | ${name.slice(0, 40)} |`,
-      `  | ${name.slice(40).padEnd(40)} |`,
+      `  / ${name.slice(40).padEnd(40)} |`,
       "Returned 1 of 1 PQs.",
     ]);
     const wrapped = printed.mock.calls[3]?.[0]();
-    expect(wrapped).toContain(`  | ${name.slice(40, 49)}…${" ".repeat(30)} |`);
+    expect(wrapped).toContain(`  / ${name.slice(40, 49)}…${" ".repeat(30)} |`);
+    expect(render).toHaveBeenCalledTimes(4);
     for (const call of printed.mock.calls)
       expect(call[1]).toMatchObject({ items: [{ name }] });
   } finally {
     list.mockRestore();
     printed.mockRestore();
+    render.mockRestore();
+  }
+});
+
+test("PQ width warning is limited to human output on a narrow terminal", async () => {
+  const script = `
+    import { spyOn } from "bun:test";
+    import { Command } from "commander";
+    import { shapeCollection } from ${JSON.stringify(new URL("../../src/actions/collection/shaping.ts", import.meta.url).href)};
+    import * as discovery from ${JSON.stringify(new URL("../../src/actions/pq/discovery.ts", import.meta.url).href)};
+    import { GLOBAL_OPTIONS, registerCommand } from ${JSON.stringify(new URL("../../src/cli/command.ts", import.meta.url).href)};
+    import { CommandLifecycle } from ${JSON.stringify(new URL("../../src/cli/lifecycle.ts", import.meta.url).href)};
+    import { pq } from ${JSON.stringify(new URL("../../src/commands/pq/index.ts", import.meta.url).href)};
+    Object.defineProperty(process.stdout, "isTTY", { value: process.argv[1] === "tty" });
+    Object.defineProperty(process.stdout, "columns", {
+      value: process.argv[2] === "unknown" ? undefined : Number(process.argv[2]),
+    });
+    const shaped = shapeCollection(
+      [{ name: "abcdefghij" }], [{ path: "name" }], ["name"], {},
+    );
+    spyOn(discovery, "listPqs").mockResolvedValue({ shaped, selectedIndex: null });
+    const root = new Command("dh");
+    for (const option of GLOBAL_OPTIONS) root.addOption(option);
+    registerCommand(root.command("pq"), pq, new CommandLifecycle());
+    await root.parseAsync(["pq", "-o", process.argv[3]], { from: "user" });
+  `;
+  const cases = [
+    { tty: "tty", width: "15", format: "human", warning: true },
+    { tty: "tty", width: "16", format: "human", warning: false },
+    { tty: "tty", width: "unknown", format: "human", warning: false },
+    { tty: "pipe", width: "15", format: "human", warning: false },
+    { tty: "tty", width: "15", format: "json", warning: false },
+    { tty: "tty", width: "15", format: "silent", warning: false },
+  ];
+  for (const { tty, width, format, warning } of cases) {
+    const result = await run([
+      process.execPath,
+      "-e",
+      script,
+      tty,
+      width,
+      format,
+    ]);
+    expect(result.code).toBe(0);
+    expect(result.stderr).toBe("");
+    expect(result.stdout.includes("Table width: 16; terminal width: 15.")).toBe(
+      warning,
+    );
+    if (format === "json")
+      expect(JSON.parse(result.stdout).items).toEqual([{ name: "abcdefghij" }]);
+    if (format === "silent") expect(result.stdout).toBe("");
   }
 });
 

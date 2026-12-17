@@ -68,7 +68,7 @@ const detail = defineCommand<{ fields?: string }>({
     const item = shaped.result.items[0] ?? {};
     if (shaped.result.unmatched_fields)
       item.unmatched_fields = shaped.result.unmatched_fields;
-    return { human: detailLines(item), json: item };
+    return { human: () => detailLines(item), json: item };
   },
 });
 
@@ -93,7 +93,14 @@ export const pq = defineCommand<ListOptions>({
     );
     warn(shaped.result.unmatched_fields);
     return {
-      human: collectionTable(shaped, selectedIndex, "PQs", truncate),
+      human: () =>
+        collectionTable(
+          shaped,
+          selectedIndex,
+          "PQs",
+          truncate,
+          process.stdout.isTTY ? process.stdout.columns : undefined,
+        ),
       json: { ...shaped.result, selected_index: selectedIndex },
     };
   },

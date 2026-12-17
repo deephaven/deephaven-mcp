@@ -29,9 +29,9 @@ export interface Context {
 
 /** A command's result: what to print for people, and the `-o json` value. */
 export interface Output {
-  /** Printed one line per entry, without `-o json`. */
-  human: string | string[];
-  /** Printed as one JSON value with `-o json`. */
+  /** Human output or a function that builds it when needed. */
+  human: string | string[] | (() => string | string[]);
+  /** A JSON value or a function that builds it when needed. */
   json: unknown;
   /** The command succeeded without a result to print. */
   empty?: boolean;
@@ -154,7 +154,11 @@ export function registerCommand(
       self.processedArgs as (string | undefined)[],
       commandOptions(self) as never,
     );
-    result(() => out.human, out.json, out.empty);
+    result(
+      () => (typeof out.human === "function" ? out.human() : out.human),
+      out.json,
+      out.empty,
+    );
     if (out.error) throw out.error;
   });
   // `command()` (not addCommand) so subcommands inherit the root's settings.

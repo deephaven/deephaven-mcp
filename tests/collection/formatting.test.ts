@@ -38,9 +38,79 @@ test("table headers preserve selectable field paths", () => {
     fields.map((field) => field.path),
     {},
   );
-  expect(collectionTable(shaped, null, "PQs")[0]).toBe(
-    "  | heapSizeGb | designated.status |",
+  expect(collectionTable(shaped, null, "PQs")).toEqual([
+    "  | heapSizeGb | designated. |",
+    "  |            | status      |",
+    "  | 4          | Running     |",
+    "Returned 1 of 1 PQs.",
+  ]);
+});
+
+test("nested headers stay on one line when displayed data is wide enough", () => {
+  const path = "designated.status";
+  for (const value of [
+    "x".repeat(path.length),
+    "x".repeat(25),
+    "東京".repeat(9),
+  ]) {
+    const shaped = shapeCollection(
+      [{ designated: { status: value } }],
+      [{ path }],
+      [path],
+      {},
+    );
+    const width = Bun.stringWidth(value);
+    expect(collectionTable(shaped, null, "PQs")).toEqual([
+      `  | ${path.padEnd(width)} |`,
+      `  | ${value}${" ".repeat(width - Bun.stringWidth(value))} |`,
+      "Returned 1 of 1 PQs.",
+    ]);
+  }
+});
+
+test("nested headers wrap when truncation makes displayed data narrower", () => {
+  const path = "designated.status";
+  const shaped = shapeCollection(
+    [{ designated: { status: "x".repeat(30) } }],
+    [{ path }],
+    [path],
+    {},
   );
+  expect(collectionTable(shaped, null, "PQs", 10).slice(0, 3)).toEqual([
+    "  | designated. |",
+    "  | status      |",
+    "  | xxxxxxxxx…  |",
+  ]);
+});
+
+test("nested headers retain full paths across long segments and omitted ranges", () => {
+  const segment = "x".repeat(45);
+  const path = `parent.${segment}.child`;
+  const fields = ["short", "skip", path].map((field) => ({ path: field }));
+  const shaped = shapeCollection(
+    [
+      { short: "s", parent: { [segment]: { child: "v" } } },
+      { short: "t", parent: { [segment]: { child: "w" } } },
+    ],
+    fields,
+    ["short"],
+    { fieldPreview: "2", head: "1" },
+  );
+  const lines = collectionTable(shaped, 0, "items", 1);
+  const header = lines.slice(0, 4);
+  expect(
+    header
+      .map((line) => (line.split(" | ")[3] ?? "").slice(0, -2).trimEnd())
+      .join(""),
+  ).toBe(path);
+  expect(header[0]).toContain("...");
+  expect(header[1]).toContain("x".repeat(40));
+  expect(lines[4]).toStartWith("● |");
+  expect(lines[5]).toContain("... 1 row omitted ...");
+  expect(
+    new Set(lines.slice(0, -1).map((line) => Bun.stringWidth(line))).size,
+  ).toBe(1);
+  expect(lines.at(-1)).toBe("Returned 1 of 2 items; 2 of 3 fields shown.");
 });
 
 test("table escapes delimiters and controls and aligns wide Unicode cells", () => {
@@ -63,6 +133,36 @@ test("table escapes delimiters and controls and aligns wide Unicode cells", () =
     "Returned 3 of 3 PQs.",
   ]);
   expect(shaped.result.items[0]?.owner).toBe("first\nsecond");
+});
+
+test("table warns only when its display width exceeds a known terminal width", () => {
+  const shaped = shapeCollection(
+    [{ value: "東京" }],
+    [{ path: "value" }],
+    ["value"],
+    {},
+  );
+  const expected = ["  | value |", "  | 東京  |", "Returned 1 of 1 items."];
+  for (const width of [undefined, 0, Number.NaN, 11, 12]) {
+    expect(collectionTable(shaped, null, "items", 40, width)).toEqual(expected);
+  }
+  expect(collectionTable(shaped, null, "items", 40, 10)).toEqual([
+    ...expected,
+    "Table width: 11; terminal width: 10.",
+    "Widen the terminal, select fewer fields with --fields, or use -o json.",
+  ]);
+});
+
+test("table width warning accounts for omitted row messages", () => {
+  const shaped = shapeCollection(
+    [{ name: "a" }, { name: "b" }],
+    [{ path: "name" }],
+    ["name"],
+    { head: "0" },
+  );
+  const lines = collectionTable(shaped, null, "items", 40, 20);
+  expect(lines.at(-2)).toBe("Table width: 28; terminal width: 20.");
+  expect(Bun.stringWidth(lines[0] ?? "")).toBe(28);
 });
 
 test("table wraps complete cells without splitting graphemes or escapes", () => {
@@ -124,11 +224,31 @@ test("table aligns wrapped columns and selection across omitted rows", () => {
     `  | other  | ${"ok".padEnd(40)} | ${"short".padEnd(40)} |`,
     `  | ${"... 1 row omitted ...".padEnd(92)} |`,
     `● | prices | ${"a".repeat(40)} | ${"b".repeat(40)} |`,
-    `  |        | ${"aa".padEnd(40)} | ${"b".repeat(40)} |`,
-    `  |        | ${"".padEnd(40)} | ${"b".padEnd(40)} |`,
+    `  /        | ${"aa".padEnd(40)} | ${"b".repeat(40)} |`,
+    `  /        | ${"".padEnd(40)} | ${"b".padEnd(40)} |`,
     "Returned 2 of 3 PQs.",
   ]);
   expect(shaped.result.items).toEqual(rows.filter((_, index) => index !== 1));
+});
+
+test("wrapped rows remain distinct from following rows with empty values", () => {
+  const fields = ["name", "status"].map((path) => ({ path }));
+  const shaped = shapeCollection(
+    [
+      { name: "x".repeat(41), status: "running" },
+      { name: "", status: "stopped" },
+    ],
+    fields,
+    fields.map((field) => field.path),
+    {},
+  );
+  expect(collectionTable(shaped, null, "items", 0)).toEqual([
+    `  | ${"name".padEnd(40)} | status  |`,
+    `  | ${"x".repeat(40)} | running |`,
+    `  / ${"x".padEnd(40)} |         |`,
+    `  | ${'""'.padEnd(40)} | stopped |`,
+    "Returned 2 of 2 items.",
+  ]);
 });
 
 test("table truncates at the configured display width and wraps longer limits", () => {
@@ -193,14 +313,49 @@ test("table renders scalar, nested and empty values without changing data", () =
     {},
   );
   expect(collectionTable(shaped, null, "items")).toEqual([
-    "  | value | nested.value |",
-    "  | false | 0            |",
-    '  |       | ["x","y"]    |',
-    '  | x     | {"x":1}      |',
-    "  |       |              |",
+    "  | value | nested.   |",
+    "  |       | value     |",
+    "  | false | 0         |",
+    '  | null  | ["x","y"] |',
+    '  | x     | {"x":1}   |',
+    '  | ""    |           |',
     "Returned 4 of 4 items.",
   ]);
   expect(data).toEqual(original);
+  expect(shaped.result.items).toEqual([
+    { value: false, nested: { value: 0 } },
+    { value: null, nested: { value: ["x", "y"] } },
+    { value: "x", nested: { value: { x: 1 } } },
+    { value: "" },
+  ]);
+});
+
+test("table quotes strings that could be mistaken for value markers", () => {
+  const values = ["", "null", "<missing>", '""', '"null"', "ordinary"];
+  const shaped = shapeCollection(
+    values.map((value) => ({ value })),
+    [{ path: "value" }],
+    ["value"],
+    {},
+  );
+  const lines = collectionTable(shaped, null, "items", 0);
+  expect(lines.slice(1, -1).map((line) => line.slice(4, -2).trimEnd())).toEqual(
+    ['""', '"null"', "<missing>", '"\\"\\""', '"\\"null\\""', "ordinary"],
+  );
+  expect(shaped.result.items).toEqual(values.map((value) => ({ value })));
+});
+
+test("marker-like field names remain unchanged in headers", () => {
+  const fields = ["null", '"field"'].map((path) => ({ path }));
+  const shaped = shapeCollection(
+    [{ null: "value", '"field"': "other" }],
+    fields,
+    fields.map((field) => field.path),
+    {},
+  );
+  expect(collectionTable(shaped, null, "items")[0]).toBe(
+    '  | null  | "field" |',
+  );
 });
 
 test("table displays empty results, zero-row selections and zero columns", () => {
