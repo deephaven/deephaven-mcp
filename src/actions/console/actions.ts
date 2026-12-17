@@ -15,6 +15,7 @@ import {
   isRunning,
   listEnterpriseConsoles,
   serverDefaults,
+  startEnterpriseConsole,
   waitForConsole,
   waitForConsoleDeletion,
 } from "./enterprise.ts";
@@ -464,6 +465,7 @@ async function createConsoleAction(
     base,
   );
   await rememberConsole(store, shortcode, id, identity);
+  await startEnterpriseConsole(session, id, shortcode, lifecycle);
   const created = await waitForConsole(session, id, lifecycle);
   if (!noUse) {
     await rememberConsoleSelection(store, identity, id);

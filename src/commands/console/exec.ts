@@ -16,7 +16,10 @@ export const exec = defineCommand<ExecOptions>({
   args: [{ name: "[file]", description: "Local script path." }],
   options: [
     new Option("-c, --code [code]", "Inline code, or read code from stdin."),
-    new Option("--console <shortcode-or-id>", "Console to execute on."),
+    new Option(
+      "--console <shortcode-or-id>",
+      "Console to use. If omitted and none is running, creates an Enterprise console with defaults. See `dh console create` or `dh console default`.",
+    ),
   ],
 
   async run(ctx, [file], opts) {

@@ -15,10 +15,12 @@ import type { CommandLifecycle } from "../../cli/lifecycle.ts";
 import { DhError, reasonOf, timeoutMs, withTimeout } from "../../errors.ts";
 import type { Session } from "../auth/signin.ts";
 import {
+  consoleCreatedReport,
   consoleCreateRequestReport,
   consoleDeletedReport,
   consoleObservationReport,
   consoleReadyReport,
+  consoleStartRequestReport,
   consoleStartupAcceptedReport,
   consoleStartupFailedReport,
 } from "./reporting.ts";
@@ -52,7 +54,6 @@ export interface ConsoleServerSettings {
   settings: EffectiveConsoleSettings;
   dataMemoryRatio: number;
   jvmProfile: string;
-  temporaryQueueName: string;
   servers: string[];
   engines: string[];
   languages: string[];
@@ -220,18 +221,7 @@ export async function serverDefaults(
     client.getQueryConstants(),
     "read console defaults",
   );
-  const queues = await call(
-    client.getTemporaryQueueNames(),
-    "list temporary console queues",
-  );
-  const queue = queues[0];
-  if (!queue) {
-    throw new DhError(
-      "console_unsupported",
-      "The server has no temporary console queues",
-    );
-  }
-  return deriveConsoleServerSettings(config, serverList, constants, queue);
+  return deriveConsoleServerSettings(config, serverList, constants);
 }
 
 /** Derive CLI defaults from raw server metadata without making network calls. */
@@ -239,7 +229,6 @@ function deriveConsoleServerSettings(
   config: ServerConfigValues,
   serverList: ConsoleServerAddress[],
   constants: QueryConstants,
-  queue: string,
 ): ConsoleServerSettings {
   const firstServer = serverList[0];
   if (!firstServer) {
@@ -287,7 +276,6 @@ function deriveConsoleServerSettings(
   return {
     dataMemoryRatio: constants.minDataRatio,
     jvmProfile: config.jvmProfileDefault,
-    temporaryQueueName: queue,
     settings: {
       language: languages.includes("python") ? "python" : firstLanguage,
       heapSizeGb: constants.consoleDefaultHeap,
@@ -362,15 +350,28 @@ export async function createEnterpriseConsole(
         settings,
         capabilities.dataMemoryRatio,
         capabilities.jvmProfile,
-        capabilities.temporaryQueueName,
       ),
     ),
     "create console",
   );
+  lifecycle.setFailureReport(consoleCreatedReport(shortcode));
+  return serial;
+}
+
+/** Start a created console after its identity has been recorded. */
+export async function startEnterpriseConsole(
+  session: Session,
+  id: string,
+  shortcode: string,
+  lifecycle: CommandLifecycle,
+): Promise<void> {
+  const client = enterpriseClient(session);
+  lifecycle.signal.throwIfAborted();
+  lifecycle.setFailureReport(consoleStartRequestReport(shortcode));
+  await call(client.restartQueries([id]), "start console");
   lifecycle.setFailureReport(
     consoleStartupAcceptedReport(shortcode, session.profileName),
   );
-  return serial;
 }
 
 /** Reject settings that are not supported by this server before creating. */
@@ -409,7 +410,6 @@ async function consoleQuery(
   settings: EffectiveConsoleSettings,
   dataMemoryRatio: number,
   jvmProfile: string,
-  temporaryQueueName: string,
 ): Promise<PlainEditableQueryInfo> {
   const draft = await createInteractiveConsoleDraftQuery(client, {
     name,
@@ -431,9 +431,7 @@ async function consoleQuery(
       },
     },
   });
-  // TODO: DH-24026 pass these as `queueName` / `expirationTimeMinutes` once
-  // createInteractiveConsoleDraftQuery accepts them.
-  draft.scheduler.temporaryQueueName = temporaryQueueName;
+  // TODO: DH-24026 pass expirationTimeMinutes once the helper accepts it.
   draft.scheduler.expirationTimeMillis = TEMPORARY_EXPIRATION_MS;
   return draft.toEditableQueryInfo();
 }

@@ -1,5 +1,4 @@
 import { expect, spyOn, test } from "bun:test";
-import type { AuthenticatedEnterpriseClient } from "@deephaven-enterprise/jsapi-nodejs";
 import type {
   ConsoleServerAddress,
   PlainEditableQueryInfo,
@@ -17,6 +16,7 @@ import {
   findEnterpriseConsole,
   listEnterpriseConsoles,
   serverDefaults,
+  startEnterpriseConsole,
   waitForConsole,
   waitForConsoleDeletion,
 } from "../../src/actions/console/enterprise.ts";
@@ -188,10 +188,7 @@ test("console completion reports: replace pending human wording before local per
   }
 });
 
-type ConsoleClientMock = Pick<
-  AuthenticatedEnterpriseClient,
-  "getTemporaryQueueNames"
-> & {
+type ConsoleClientMock = {
   getQueryConfigurationTypes(): Promise<
     Map<string, Pick<QueryConfigurationType, "supportsCommunity">>
   >;
@@ -213,6 +210,7 @@ type ConsoleClientMock = Pick<
   >;
   getUserInfo(): Promise<Pick<UserInfo, "operateAs">>;
   createQuery(config: PlainEditableQueryInfo): Promise<string>;
+  restartQueries(ids: string[]): Promise<void>;
 };
 
 function sessionWith(client: Partial<ConsoleClientMock>): Session {
@@ -271,7 +269,6 @@ test("console defaults: reads server-supported defaults", async () => {
     }),
     getDbServers: async () => [{ name: "Query 1" }, { name: "Query 2" }],
     getQueryConstants: async () => queryConstants,
-    getTemporaryQueueNames: async () => ["DefaultTemporaryQueue"],
   });
   expect((await serverDefaults(session)).settings).toEqual({
     language: "python",
@@ -294,10 +291,8 @@ test("console defaults: reject missing or invalid required server metadata befor
     }),
     getDbServers: async () => [{ name: "Query 1" }],
     getQueryConstants: async () => queryConstants,
-    getTemporaryQueueNames: async () => ["DefaultTemporaryQueue"],
   };
   const overrides: Partial<ConsoleClientMock>[] = [
-    { getTemporaryQueueNames: async () => [] },
     { getDbServers: async () => [] },
     {
       getServerConfigValues: async () => ({
@@ -473,7 +468,6 @@ test("console creation: sends an InteractiveConsole query with seconds converted
     }),
     getDbServers: async () => [{ name: "Query 1" }],
     getQueryConstants: async () => queryConstants,
-    getTemporaryQueueNames: async () => ["DefaultTemporaryQueue"],
     getQueryConfigurationTypes: async () =>
       new Map([["InteractiveConsole", { supportsCommunity: true }]]),
     getUserInfo: async () => ({ operateAs: "alice" }),
@@ -516,7 +510,7 @@ test("console creation: sends an InteractiveConsole query with seconds converted
     expect.arrayContaining([
       "SchedulerType=com.illumon.iris.controller.IrisQuerySchedulerTemporary",
       "TemporaryAutoDelete=true",
-      "TemporaryQueueName=DefaultTemporaryQueue",
+      "TemporaryQueueName=InteractiveConsoleTemporaryQueue",
       "TemporaryExpirationTimeMillis=172800000",
     ]),
   );
@@ -539,7 +533,6 @@ test("console creation: classify only the server's authorization error wording a
     settings,
     dataMemoryRatio: 0.1,
     jvmProfile: "default",
-    temporaryQueueName: "DefaultTemporaryQueue",
     servers: ["Query 1"],
     engines: ["python"],
     languages: ["python"],
@@ -566,6 +559,56 @@ test("console creation: classify only the server's authorization error wording a
         capabilities,
       ),
     ).rejects.toMatchObject({ code });
+  }
+});
+
+test("console startup: requests start using the created server ID", async () => {
+  const requests: string[][] = [];
+  const session = sessionWith({
+    restartQueries: async (ids) => {
+      requests.push(ids);
+    },
+  });
+  const lifecycle = new CommandLifecycle();
+  await startEnterpriseConsole(session, "full-id", "abc123", lifecycle);
+  expect(requests).toEqual([["full-id"]]);
+  expect(lifecycle.failureReport).toMatchObject({
+    target: "abc123",
+    phase: "starting",
+    continuation: "continues",
+  });
+});
+
+test("console startup: reports a failed or cancelled start without claiming success", async () => {
+  for (const cancelled of [false, true]) {
+    const lifecycle = new CommandLifecycle();
+    let calls = 0;
+    const session = sessionWith({
+      restartQueries: async () => {
+        calls++;
+        throw new Error("start rejected");
+      },
+    });
+    if (cancelled) lifecycle.receiveSignal("SIGINT");
+    await expect(
+      startEnterpriseConsole(session, "full-id", "abc123", lifecycle),
+    ).rejects.toMatchObject(
+      cancelled
+        ? { code: "cancelled" }
+        : {
+            code: "console_failed",
+            headline: "The server could not start console",
+          },
+    );
+    expect(calls).toBe(cancelled ? 0 : 1);
+    if (!cancelled) {
+      expect(lifecycle.failureReport).toMatchObject({
+        target: "abc123",
+        phase: "starting",
+        outcome: "unknown",
+        continuation: "unknown",
+      });
+    }
   }
 });
 
@@ -625,7 +668,6 @@ test("console creation: reuse the settings snapshot without fetching metadata tw
     },
     getDbServers: async () => [{ name: "Query 1" }],
     getQueryConstants: async () => queryConstants,
-    getTemporaryQueueNames: async () => ["DefaultTemporaryQueue"],
     getQueryConfigurationTypes: async () =>
       new Map([["InteractiveConsole", { supportsCommunity: true }]]),
     getUserInfo: async () => ({ operateAs: "alice" }),
@@ -645,9 +687,9 @@ test("console creation: reuse the settings snapshot without fetching metadata tw
   expect(metadataReads).toBe(1);
   expect(lifecycle.failureReport).toMatchObject({
     target: "abc123",
-    phase: "starting",
+    phase: "creating",
     outcome: "unknown",
-    continuation: "continues",
+    continuation: "stopped",
   });
   await expect(
     createEnterpriseConsole(
@@ -707,7 +749,6 @@ test("console creation: preflight failures and cancellation never submit a reque
     },
     dataMemoryRatio: 0.1,
     jvmProfile: "Default",
-    temporaryQueueName: "DefaultTemporaryQueue",
     servers: ["Query 1"],
     engines: ["python"],
     languages: ["python"],
@@ -782,7 +823,6 @@ test("console defaults: choose a supported engine and language when preferred va
     }),
     getDbServers: async () => [{ name: "Query 1" }],
     getQueryConstants: async () => queryConstants,
-    getTemporaryQueueNames: async () => ["DefaultTemporaryQueue"],
   });
   expect((await serverDefaults(session)).settings).toMatchObject({
     language: "groovy",

@@ -514,6 +514,7 @@ test.each([
   await rememberConsoleSelection(store, identity, "old-id");
   let shortcode = "";
   let settings: unknown;
+  let mappedBeforeStart: string | undefined;
   let mappedBeforeWait: string | undefined;
   const spies = [
     spyOn(auth, "requireAuth").mockResolvedValue(session),
@@ -533,6 +534,15 @@ test.each([
         shortcode = code;
         settings = resolved;
         return "new-id";
+      },
+    ),
+    spyOn(enterprise, "startEnterpriseConsole").mockImplementation(
+      async (_session, id, code) => {
+        expect(id).toBe("new-id");
+        expect(code).toBe(shortcode);
+        mappedBeforeStart = (
+          await store.readConsoleData(EMPTY_CONSOLE_REGISTRY)
+        ).shortcodeIds[shortcode];
       },
     ),
     spyOn(enterprise, "waitForConsole").mockImplementation(async () => {
@@ -558,8 +568,51 @@ test.each([
   const registry = await store.readConsoleData(EMPTY_CONSOLE_REGISTRY);
   expect(settings).toMatchObject({ language: "groovy", heapSizeGb: 8 });
   expect(registry.reservations[shortcode]).toEqual(identity);
+  expect(mappedBeforeStart).toBe("new-id");
   expect(mappedBeforeWait).toBe("new-id");
   expect(registry.selected[identityKey(identity)]).toBe(selected);
+});
+
+test("console create: retains its identity when startup fails", async () => {
+  const store = new Store(join(await tempDir("dh-console-start-fail-"), "cli"));
+  const { session } = sessionFixture(identity, []);
+  let shortcode = "";
+  const wait = spyOn(enterprise, "waitForConsole");
+  const spies = [
+    spyOn(auth, "requireAuth").mockResolvedValue(session),
+    spyOn(enterprise, "serverDefaults").mockResolvedValue({
+      settings: {
+        language: "python",
+        heapSizeGb: 4,
+        server: "Query 1",
+        engine: "python",
+        jvmArgs: [],
+        environment: {},
+        autoDeleteTimeoutSeconds: 600,
+      },
+    } as unknown as ConsoleServerSettings),
+    spyOn(enterprise, "createEnterpriseConsole").mockImplementation(
+      async (_session, code) => {
+        shortcode = code;
+        return "new-id";
+      },
+    ),
+    spyOn(enterprise, "startEnterpriseConsole").mockRejectedValue(
+      new DhError("console_failed", "The server could not start console"),
+    ),
+    wait,
+  ];
+  try {
+    await expect(
+      createConsole(store, undefined, {}, false, new CommandLifecycle()),
+    ).rejects.toMatchObject({ code: "console_failed" });
+    expect(wait).not.toHaveBeenCalled();
+    const registry = await store.readConsoleData(EMPTY_CONSOLE_REGISTRY);
+    expect(registry.shortcodeIds[shortcode]).toBe("new-id");
+    expect(registry.selected[identityKey(identity)]).toBeUndefined();
+  } finally {
+    for (const spy of spies) spy.mockRestore();
+  }
 });
 
 /** A remembered, selected console whose deletion request the server accepts. */

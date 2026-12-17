@@ -23,6 +23,20 @@ import * as output from "../../src/output.ts";
 import { lazyPrompter } from "../../src/ui/prompt.ts";
 import { CLI, run, tempDir } from "../helpers.ts";
 
+test.each(["exec", "console exec"])(
+  "%s help explains automatic console creation",
+  async (command) => {
+    const result = await run([...CLI, ...command.split(" "), "--help"]);
+    expect(result.code).toBe(0);
+    const help = result.stdout.replace(/\s+/g, " ");
+    expect(help).toContain(
+      "If omitted and none is running, creates an Enterprise console with defaults.",
+    );
+    expect(help).toContain("dh console create");
+    expect(help).toContain("dh console default");
+  },
+);
+
 test("exec source: validates file and inline sources", async () => {
   const dir = await tempDir("dh-exec-source-");
   const file = join(dir, "analysis.py");
