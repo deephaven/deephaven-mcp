@@ -15,7 +15,8 @@ options to control filtering, ordering, item selection, fields, and JSON shape.
 | `--tail <n>` | Return the last N items in their original order. |
 | `--viewport <start:end>` | Return a zero-based, end-exclusive Python-style slice. |
 | `--fields <paths>` | Select comma-separated field paths in the requested order. |
-| `--field-preview <n\|all>` | Display up to N fields split between the first and last; default 20 (10 from each end). |
+| `--field-preview <n\|all>` | Display up to N available fields split between the first and last; exclusive with `--fields`. |
+| `--truncate <n>` | Limit each human-readable cell to N display columns; default 40, or 0 for no limit. |
 
 Every command documents which fields are filterable, sortable, and selectable
 and each field's type.
@@ -128,20 +129,11 @@ Parent paths retain their subtrees. Field filters and sorting can use fields
 omitted by `--fields`. This selection is inspired by AIP-157 but uses
 command-defined paths, not a protobuf FieldMask.
 
-For selectable nested fields, join the keys shown in human detail output with
-dots, such as `designated.status`. Only command-defined paths are selectable;
-`--fields` does not index into arrays. For an array inside a result, select the
-parent field and use a JSON processor to extract an element:
-
-```sh
-dh pq detail 123 --fields replicas -o json | jq '.replicas[0]'
-```
-
-For a top-level collection, `--viewport=0:1` selects its first item.
-
 `--field-preview N` accepts a positive count and displays up to N fields,
-split between the first `ceil(N/2)` and last `floor(N/2)` fields. The default
-is 20 (10 from each end); `--field-preview all` displays all selected fields.
+split between the first `ceil(N/2)` and last `floor(N/2)` available fields.
+`--field-preview all` displays all available fields. It cannot be combined with
+`--fields`; when neither is supplied, the command's default fields are used.
+Commands without default fields preview the first and last 10 available fields.
 
 Unknown field paths are checked against the field schema, appear in
 `unmatched_fields`, and produce a stderr warning even when no items are returned.
@@ -154,11 +146,14 @@ and invalid viewport endpoints fail with usage guidance.
 
 ## Human-readable tables
 
-Commands share the table renderer. Headers use the field names accepted by
-`--fields`; filterable fields are listed in each command's help. Omitted field
-ranges use `...`. Omitted row ranges use `... N rows omitted ...`. Selection
-markers belong to rendering metadata, not data columns. Pipe characters and
-control characters in cells are escaped to keep each row on one line.
+Commands share the table renderer. Omitted field ranges use `...`. Omitted row
+ranges use `... N rows omitted ...`. Selection markers belong to rendering
+metadata, not data columns.
+
+Long cells are truncated with `…` within the limit; `--truncate 0` shows their
+full values.
+Cells wider than 40 display columns wrap onto aligned continuation lines.
+JSON output is not affected.
 
 ```text
   | status  | ... | owner              |

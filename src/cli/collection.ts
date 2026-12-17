@@ -1,5 +1,9 @@
 import type { ShapedCollection } from "../actions/collection/shaping.ts";
 
+const CELL_WIDTH = 40;
+const DEFAULT_TRUNCATE = 40;
+const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
+
 /** Read a dotted field path from a projected row. */
 function valueAt(record: Record<string, unknown>, path: string): unknown {
   let value: unknown = record;
@@ -33,11 +37,48 @@ function tableCell(value: string): string {
   return result;
 }
 
+/** Truncate and wrap a cell without splitting graphemes or escaped characters. */
+function displayCell(
+  value: unknown,
+  limit: number,
+): { lines: string[]; truncated: boolean } {
+  const raw = text(value);
+  const escaped = tableCell(raw);
+  const total = Bun.stringWidth(escaped);
+  const truncated = limit > 0 && total > limit;
+  if (!truncated && total <= CELL_WIDTH)
+    return { lines: [escaped], truncated: false };
+  const lines: string[] = [];
+  let current = "";
+  let width = 0;
+  let used = 0;
+  const append = (part: string, partWidth: number) => {
+    if (width > 0 && width + partWidth > CELL_WIDTH) {
+      lines.push(current);
+      current = "";
+      width = 0;
+    }
+    current += part;
+    width += partWidth;
+  };
+  for (const { segment } of graphemes.segment(raw)) {
+    const part = tableCell(segment);
+    const partWidth = Bun.stringWidth(part);
+    if (truncated && used + partWidth > limit - 1) break;
+    append(part, partWidth);
+    used += partWidth;
+  }
+  if (truncated) append("…", 1);
+  lines.push(current);
+  return { lines, truncated };
+}
+
 /** Render rows and omission markers; selected is an index into the returned items. */
 export function collectionTable(
   shaped: ShapedCollection,
   selected: number | null,
   itemLabel: string,
+  truncate = DEFAULT_TRUNCATE,
 ): string[] {
   const { result, fields, fieldIndexes } = shaped;
   const headers: string[] = [];
@@ -59,14 +100,22 @@ export function collectionTable(
     columns.push(null);
     headers.push("...");
   }
+  let truncated = false;
   const rows = result.items.map((item) =>
-    columns.map((field) =>
-      field === null ? "..." : tableCell(text(valueAt(item, field))),
-    ),
+    columns.map((field) => {
+      if (field === null) return ["..."];
+      const cell = displayCell(valueAt(item, field), truncate);
+      if (cell.truncated) truncated = true;
+      return cell.lines;
+    }),
   );
   const widths = headers.map((header, i) =>
     rows.reduce(
-      (width, row) => Math.max(width, Bun.stringWidth(row[i] ?? "")),
+      (width, row) =>
+        (row[i] ?? []).reduce(
+          (max, cellLine) => Math.max(max, Bun.stringWidth(cellLine)),
+          width,
+        ),
       Bun.stringWidth(header),
     ),
   );
@@ -102,9 +151,16 @@ export function collectionTable(
     if (range.start > next)
       output.push(`  | ${pad(omittedRows(range.start - next))} |`);
     for (let i = range.start; i < range.end; i++) {
-      output.push(
-        line(outputIndex === selected ? "●" : " ", rows[outputIndex] ?? []),
-      );
+      const row = rows[outputIndex] ?? [];
+      const height = row.reduce((max, cell) => Math.max(max, cell.length), 1);
+      for (let rowLine = 0; rowLine < height; rowLine++) {
+        output.push(
+          line(
+            rowLine === 0 && outputIndex === selected ? "●" : " ",
+            row.map((cell) => cell[rowLine] ?? ""),
+          ),
+        );
+      }
       outputIndex++;
     }
     next = range.end;
@@ -117,6 +173,10 @@ export function collectionTable(
   output.push(
     `Returned ${result.items.length} of ${result.total_items} ${itemLabel}${fieldCount}.`,
   );
+  if (truncated)
+    output.push(
+      "Some cells truncated; use --truncate 0 or -o json for full values.",
+    );
   return output;
 }
 

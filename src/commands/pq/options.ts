@@ -47,9 +47,13 @@ export function collectionOptions(): Option[] {
     ),
     once(
       "--field-preview <n|all>",
-      "Show first/last selected fields (default limit 20).",
+      "Preview first/last available fields; cannot be combined with --fields.",
+    ),
+    once(
+      "--truncate <n>",
+      "Limit each human table cell to N display columns (default 40; 0 disables).",
     ),
   ];
 }
 
-export type ListOptions = ShapingOptions;
+export type ListOptions = ShapingOptions & { truncate?: string };

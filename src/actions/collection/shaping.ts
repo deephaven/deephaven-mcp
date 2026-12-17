@@ -113,7 +113,7 @@ function paths(raw: string): string[] {
 }
 
 /** Parse a safe integer count, rejecting zero unless the option permits it. */
-function count(raw: string, option: string, zero: boolean): number {
+export function parseCount(raw: string, option: string, zero: boolean): number {
   if (!/^\d+$/.test(raw)) invalid(`${option} requires a whole number`);
   const value = Number(raw);
   if (!Number.isSafeInteger(value) || (!zero && value === 0)) {
@@ -168,18 +168,18 @@ export function itemIndexes(length: number, options: ShapingOptions): number[] {
   }
   if (options.head !== undefined) {
     return Array.from(
-      { length: Math.min(length, count(options.head, "--head", true)) },
+      { length: Math.min(length, parseCount(options.head, "--head", true)) },
       (_, i) => i,
     );
   }
   if (options.tail !== undefined) {
-    const size = Math.min(length, count(options.tail, "--tail", true));
+    const size = Math.min(length, parseCount(options.tail, "--tail", true));
     return Array.from({ length: size }, (_, i) => length - size + i);
   }
   const preview = options.preview ?? "20";
   return indexesForPreview(
     length,
-    preview === "all" ? length : count(preview, "--preview", true),
+    preview === "all" ? length : parseCount(preview, "--preview", true),
   );
 }
 
@@ -450,21 +450,31 @@ export function sortFields(
 export function shapeCollection(
   items: Record<string, unknown>[],
   schema: Field[],
-  defaultFields: string[],
+  defaultFields: string[] | undefined,
   options: ShapingOptions,
 ): ShapedCollection {
-  const chosen =
-    options.fields === undefined ? defaultFields : paths(options.fields);
+  if (options.fields !== undefined && options.fieldPreview !== undefined)
+    invalid(
+      "Field selection options cannot be combined: --fields, --field-preview",
+    );
+  let chosen = defaultFields ?? schema.map((field) => field.path);
+  if (options.fields !== undefined) chosen = paths(options.fields);
+  else if (options.fieldPreview !== undefined)
+    chosen = schema.map((field) => field.path);
   const unknown = chosen.filter(
     (path) => !schema.some((field) => field.path === path),
   );
   const selectedFields = chosen.filter((path) => !unknown.includes(path));
-  const preview = options.fieldPreview ?? "20";
+  const preview =
+    options.fieldPreview ??
+    (options.fields === undefined && defaultFields === undefined
+      ? "20"
+      : "all");
   const fieldIndexes = indexesForPreview(
     selectedFields.length,
     preview === "all"
       ? selectedFields.length
-      : count(preview, "--field-preview", false),
+      : parseCount(preview, "--field-preview", false),
   );
   const shownFields = fieldIndexes
     .map((index) => selectedFields[index])
@@ -493,7 +503,7 @@ export function shapeCollection(
   const returned = indexes
     .map((index) => ordered[index])
     .filter((entry) => entry !== undefined);
-  const absent = selectedFields.filter(
+  const absent = shownFields.filter(
     (path) =>
       returned.length > 0 &&
       returned.every(({ item }) => fieldValue(item, path) === undefined),

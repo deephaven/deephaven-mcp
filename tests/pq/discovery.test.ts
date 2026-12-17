@@ -11,6 +11,7 @@ import {
   selectPq,
   waitForQueryInfo,
 } from "../../src/actions/pq/discovery.ts";
+import { PQ_FIELDS } from "../../src/actions/pq/fields.ts";
 import * as queryTable from "../../src/actions/pq/query-table.ts";
 import type { Context } from "../../src/cli/command.ts";
 import { CommandLifecycle } from "../../src/cli/lifecycle.ts";
@@ -347,6 +348,16 @@ test("table-backed listing pushes exact filters and snapshots only selected rows
       ],
     });
     expect(table.snapshots).toEqual([[0, 1, 29]]);
+    const fieldPreview = await pq.run(ctx, [], {
+      head: "1",
+      fieldPreview: "1",
+    });
+    expect(fieldPreview.json).toMatchObject({
+      items: [{ name: "query-1" }],
+      total_fields: PQ_FIELDS.length,
+      omitted_fields: PQ_FIELDS.length - 1,
+    });
+    expect(table.snapshots[1]).toEqual([0]);
     const filtered = await pq.run(ctx, [], {
       filter: 'name = "query-25"',
       fields: "name,serial",
@@ -355,7 +366,7 @@ test("table-backed listing pushes exact filters and snapshots only selected rows
       total_items: 1,
       items: [{ name: "query-25", serial: "25" }],
     });
-    expect(table.snapshots[1]).toEqual([0]);
+    expect(table.snapshots[2]).toEqual([0]);
     const sorted = await pq.run(ctx, [], {
       sort: "name desc",
       head: "2",
@@ -365,7 +376,49 @@ test("table-backed listing pushes exact filters and snapshots only selected rows
       total_items: 30,
       items: [{ name: "query-9" }, { name: "query-8" }],
     });
-    expect(table.snapshots[2]).toEqual([0, 1]);
+    expect(table.snapshots[3]).toEqual([0, 1]);
+  } finally {
+    tableSpy.mockRestore();
+    authSpy.mockRestore();
+  }
+});
+
+test("table-backed field previews use the full schema in both projection passes", async () => {
+  const queries = [query("10", "first"), query("11", "second")];
+  const store = await setup();
+  const authSpy = spyOn(auth, "requireAuth").mockResolvedValue(
+    session(queries),
+  );
+  const table = mockQueryTable(queries);
+  const tableSpy = spyOn(queryTable, "openQueryTable").mockResolvedValue(table);
+  try {
+    const ctx: Context = {
+      store,
+      lifecycle: new CommandLifecycle(),
+      signal: new AbortController().signal,
+      json: true,
+      profileFlag: "one",
+      noPrompt: true,
+      ui: lazyPrompter(false),
+      cli: new Command("dh"),
+    };
+    const preview = await pq.run(ctx, [], { head: "1", fieldPreview: "2" });
+    expect(preview.json).toMatchObject({
+      items: [{ name: "first" }],
+      total_items: 2,
+      omitted_items: 1,
+      total_fields: PQ_FIELDS.length,
+      omitted_fields: PQ_FIELDS.length - 2,
+      unmatched_fields: ["designated.objects"],
+    });
+    const all = await pq.run(ctx, [], { head: "1", fieldPreview: "all" });
+    expect(all.json).toMatchObject({
+      items: [{ name: "first", serial: "10", enabled: true }],
+      total_fields: PQ_FIELDS.length,
+      omitted_fields: 0,
+      unmatched_fields: expect.arrayContaining(["scriptCode"]),
+    });
+    expect(table.snapshots).toEqual([[0], [0]]);
   } finally {
     tableSpy.mockRestore();
     authSpy.mockRestore();

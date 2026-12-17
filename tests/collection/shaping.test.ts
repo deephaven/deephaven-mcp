@@ -150,16 +150,15 @@ test.each([
   },
 );
 
-test("projection reports omitted and unmatched fields independently of item count", () => {
+test("projection reports unmatched fields independently of item count", () => {
   const result = shape({
     fields: "status,missing,serial,name,owner",
     preview: "2",
-    fieldPreview: "2",
   }).result;
   expect(result).toEqual({
     items: [
-      { status: "Running", owner: null },
-      { status: "Stopped", owner: "alice" },
+      { status: "Running", serial: "100", name: "PriceFeed", owner: null },
+      { status: "Stopped", serial: "3", name: "PriceFeed", owner: "alice" },
     ],
     item_ranges: [
       { start: 0, end: 1 },
@@ -168,7 +167,7 @@ test("projection reports omitted and unmatched fields independently of item coun
     total_items: 4,
     omitted_items: 2,
     total_fields: 4,
-    omitted_fields: 2,
+    omitted_fields: 0,
     is_complete: false,
     unmatched_fields: ["missing"],
   });
@@ -185,4 +184,63 @@ test("projection reports omitted and unmatched fields independently of item coun
   expect(items[0]?.worker).toEqual({ host: "a", status: "Running" });
   expect(() => shape({ fieldPreview: "0" })).toThrow();
   expect(() => shape({ sort: "missing" })).toThrow();
+});
+
+test("field previews select from the complete schema instead of default fields", () => {
+  const result = shape({ fieldPreview: "2", head: "1" });
+  expect(result.fields).toEqual(fields.map((field) => field.path));
+  expect(result.result).toMatchObject({
+    items: [{ name: "PriceFeed", worker: { status: "Running" } }],
+    total_fields: 8,
+    omitted_fields: 6,
+  });
+  const all = shape({ fieldPreview: "all", head: "1" });
+  expect(all.result.items[0]).toMatchObject({
+    name: "PriceFeed",
+    worker: { host: "a", status: "Running" },
+  });
+  expect(all.result.omitted_fields).toBe(0);
+});
+
+test("field previews do not warn about absent fields outside the preview", () => {
+  const result = shapeCollection(
+    [{ first: "one", last: "two" }],
+    [{ path: "first" }, { path: "missing" }, { path: "last" }],
+    ["first"],
+    { fieldPreview: "2" },
+  ).result;
+  expect(result.items).toEqual([{ first: "one", last: "two" }]);
+  expect(result.unmatched_fields).toBeUndefined();
+  expect(
+    shapeCollection(
+      [{ first: "one", last: "two" }],
+      [{ path: "first" }, { path: "missing" }, { path: "last" }],
+      ["first"],
+      { fieldPreview: "all" },
+    ).result.unmatched_fields,
+  ).toEqual(["missing"]);
+});
+
+test("default and explicit fields are not implicitly limited to 20", () => {
+  const schema = Array.from({ length: 25 }, (_, i) => ({ path: `f${i}` }));
+  const paths = schema.map((field) => field.path);
+  const row = Object.fromEntries(paths.map((path) => [path, path]));
+  for (const options of [{}, { fields: paths.join(",") }]) {
+    const result = shapeCollection([row], schema, paths, options).result;
+    expect(result.items).toEqual([row]);
+    expect(result.omitted_fields).toBe(0);
+  }
+  const generic = shapeCollection([row], schema, undefined, {}).result;
+  expect(generic.total_fields).toBe(25);
+  expect(generic.omitted_fields).toBe(5);
+  expect(Object.keys(generic.items[0] ?? {})).toEqual([
+    ...paths.slice(0, 10),
+    ...paths.slice(-10),
+  ]);
+});
+
+test("field selection and preview cannot be combined", () => {
+  expect(() => shape({ fields: "name", fieldPreview: "all" })).toThrow(
+    "Field selection options cannot be combined: --fields, --field-preview",
+  );
 });

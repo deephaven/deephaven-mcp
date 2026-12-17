@@ -1,4 +1,7 @@
-import { shapeCollection } from "../../actions/collection/shaping.ts";
+import {
+  parseCount,
+  shapeCollection,
+} from "../../actions/collection/shaping.ts";
 import { detailPq, listPqs, selectPq } from "../../actions/pq/discovery.ts";
 import {
   PQ_DETAIL_FIELDS,
@@ -47,7 +50,6 @@ const detail = defineCommand<{ fields?: string }>({
         : `${options.fields},serial,name`;
     shapeCollection([], PQ_FIELDS, PQ_DETAIL_FIELDS, {
       fields: chosen,
-      fieldPreview: "all",
     });
     const includeScriptCode = chosen
       .split(",")
@@ -61,7 +63,6 @@ const detail = defineCommand<{ fields?: string }>({
     );
     const shaped = shapeCollection([query], PQ_FIELDS, PQ_DETAIL_FIELDS, {
       fields: chosen,
-      fieldPreview: "all",
     });
     warn(shaped.result.unmatched_fields);
     const item = shaped.result.items[0] ?? {};
@@ -80,6 +81,10 @@ export const pq = defineCommand<ListOptions>({
   async run(ctx, _args, options) {
     // Validate arguments before making a network request.
     shapeCollection([], PQ_FIELDS, PQ_LIST_FIELDS, options);
+    const truncate =
+      options.truncate === undefined
+        ? undefined
+        : parseCount(options.truncate, "--truncate", true);
     const { shaped, selectedIndex } = await listPqs(
       ctx.store,
       ctx.profileFlag,
@@ -88,7 +93,7 @@ export const pq = defineCommand<ListOptions>({
     );
     warn(shaped.result.unmatched_fields);
     return {
-      human: collectionTable(shaped, selectedIndex, "PQs"),
+      human: collectionTable(shaped, selectedIndex, "PQs", truncate),
       json: { ...shaped.result, selected_index: selectedIndex },
     };
   },

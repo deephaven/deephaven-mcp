@@ -165,8 +165,8 @@ Each replica and spare object has runtime fields:
 | `fullStackTrace` | String or null | Full worker stack trace. |
 | `objects` | Array | Objects exposed by the replica. |
 
-Status is also available through `designated.status` for the designated worker.
-Each object in `replicas` contains its own status.
+Status is also available through `designated.status` for the designated worker
+and through `replicas[n].status` for each replica.
 
 ## Permissions and restart behavior
 

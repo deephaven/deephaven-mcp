@@ -53,9 +53,6 @@ An explicit target does not change the selected PQ.
 ## List and detail
 
 The list excludes interactive consoles. `●` marks the selected PQ.
-Status represents the designated worker. By default, the list selects
-`status,serial,name,owner`; `--field-preview` limits the selected fields rather
-than selecting 20 fields by default.
 
 ```text
 $ dh pq --filter 'owner = "user-a@example.com" AND status = "Running"' --sort 'name,serial'
@@ -78,8 +75,8 @@ serial: 123
 owner: user-a@example.com
 ```
 
-Detail and diagnostic output can contain secrets from environment variables,
-JVM arguments, and scripts. JSON writes to stdout. Warnings write to stderr.
+PQ output can contain secrets from environment variables, JVM arguments, and
+scripts. JSON writes to stdout. Warnings write to stderr.
 
 ## Collection shaping
 
@@ -87,8 +84,8 @@ PQ lists support the shared [collection shaping](COLLECTIONS.md) contract.
 `--fields` also applies to `detail`.
 
 ```sh
-dh pq --sort name --fields status,serial,name,owner --preview 2 --field-preview 2
-dh pq -o json --sort name --fields status,serial,name,owner --preview 2 --field-preview 2
+dh pq --sort name --preview 2 --field-preview 2
+dh pq -o json --sort name --preview 2 --field-preview 2
 ```
 
 PQ lists always include `selected_index`. It identifies the selected PQ in

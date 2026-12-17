@@ -433,9 +433,10 @@ export async function listPqs(
           : options,
       );
       const selectedQueries = shaped.indexes.map((index) => matching[index]);
-      const needsControllerFields = shaped.fields.some(
-        (path) => !Object.hasOwn(scalarRows[0] ?? {}, path),
-      );
+      const needsControllerFields = shaped.fieldIndexes.some((index) => {
+        const path = shaped.fields[index];
+        return path !== undefined && !Object.hasOwn(scalarRows[0] ?? {}, path);
+      });
       const projected = shapeCollection(
         selectedQueries.map((query, index) => {
           if (!query)

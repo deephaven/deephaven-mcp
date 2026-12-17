@@ -140,10 +140,13 @@ test("PQ commands and collection options are discoverable from the CLI", async (
   expect(result.code).toBe(0);
   expect(result.stdout).toContain("--filter");
   expect(result.stdout).toContain("--viewport");
+  expect(result.stdout).toContain("--truncate <n>");
   expect(result.stdout.replace(/\s+/g, " ")).toContain(
     "default: status,serial,name,owner",
   );
-  expect(result.stdout).toContain("default limit 20");
+  expect(result.stdout.replace(/\s+/g, " ")).toContain(
+    "cannot be combined with --fields",
+  );
   expect(result.stdout).toContain("detail");
   expect(result.stdout).toContain("use");
   const detail = await run([...CLI, "pq", "detail", "--help"], env);
@@ -156,9 +159,60 @@ test("PQ commands and collection options are discoverable from the CLI", async (
   expect(detail.stdout).toContain("--profile <name>");
 });
 
+test("PQ table supports configurable truncation without changing JSON", async () => {
+  const name = "long-name-".repeat(6);
+  const shaped = shapeCollection([{ name }], [{ path: "name" }], ["name"], {});
+  const list = spyOn(discovery, "listPqs").mockResolvedValue({
+    shaped,
+    selectedIndex: null,
+  });
+  const printed = spyOn(output, "result").mockImplementation(() => {});
+  try {
+    for (const args of [
+      [],
+      ["--truncate", "10"],
+      ["--truncate", "0"],
+      ["--truncate", "50"],
+      ["-o", "json"],
+      ["--truncate", "10", "-o", "json"],
+    ]) {
+      const root = new Command("dh");
+      for (const option of GLOBAL_OPTIONS) root.addOption(option);
+      registerCommand(root.command("pq"), pq, new CommandLifecycle());
+      await root.parseAsync(["pq", ...args], { from: "user" });
+    }
+    const defaultHuman = printed.mock.calls[0]?.[0]();
+    expect(defaultHuman).toContain(`  | ${name.slice(0, 39)}… |`);
+    expect(defaultHuman).toContain(
+      "Some cells truncated; use --truncate 0 or -o json for full values.",
+    );
+    const limited = printed.mock.calls[1]?.[0]();
+    expect(limited).toContain(`  | ${name.slice(0, 9)}… |`);
+    const full = printed.mock.calls[2]?.[0]();
+    expect(full).toEqual([
+      `  | ${"name".padEnd(40)} |`,
+      `  | ${name.slice(0, 40)} |`,
+      `  | ${name.slice(40).padEnd(40)} |`,
+      "Returned 1 of 1 PQs.",
+    ]);
+    const wrapped = printed.mock.calls[3]?.[0]();
+    expect(wrapped).toContain(`  | ${name.slice(40, 49)}…${" ".repeat(30)} |`);
+    for (const call of printed.mock.calls)
+      expect(call[1]).toMatchObject({ items: [{ name }] });
+  } finally {
+    list.mockRestore();
+    printed.mockRestore();
+  }
+});
+
 test.each([
   { args: ["--head", "1", "--head", "2"] },
   { args: ["--head", "1", "--tail", "2"] },
+  { args: ["--fields", "name", "--field-preview", "all"] },
+  { args: ["--truncate", "-1"] },
+  { args: ["--truncate", "1.5"] },
+  { args: ["--truncate", "9007199254740992"] },
+  { args: ["--truncate", "1", "--truncate", "2"] },
   { args: ["--viewport", "1:2:3"] },
   { args: ["--sort", "unknown"] },
 ])(
@@ -182,6 +236,21 @@ test("PQ reports conflicting selection options in human and JSON errors", async 
   expect(JSON.parse(json.stderr)).toMatchObject({
     code: "usage",
     error: "Item selection options cannot be combined: --head, --viewport",
+  });
+});
+
+test("PQ reports conflicting field selection options in human and JSON errors", async () => {
+  const args = ["pq", "--fields", "name", "--field-preview", "2"];
+  const message =
+    "Field selection options cannot be combined: --fields, --field-preview";
+  const human = await run([...CLI, ...args], env);
+  expect(human.code).toBe(2);
+  expect(human.stderr).toContain(message);
+  const json = await run([...CLI, ...args, "-o", "json"], env);
+  expect(json.code).toBe(2);
+  expect(JSON.parse(json.stderr)).toMatchObject({
+    code: "usage",
+    error: message,
   });
 });
 

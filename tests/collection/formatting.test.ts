@@ -65,6 +65,118 @@ test("table escapes delimiters and controls and aligns wide Unicode cells", () =
   expect(shaped.result.items[0]?.owner).toBe("first\nsecond");
 });
 
+test("table wraps complete cells without splitting graphemes or escapes", () => {
+  const cases = [
+    { value: "x".repeat(40), lines: ["x".repeat(40)] },
+    { value: "x".repeat(41), lines: ["x".repeat(40), "x"] },
+    { value: "東京".repeat(10), lines: ["東京".repeat(10)] },
+    {
+      value: `${"a".repeat(39)}👩‍💻yz`,
+      lines: ["a".repeat(39), "👩‍💻yz"],
+    },
+    {
+      value: `${"b".repeat(39)}|\nmore`,
+      lines: ["b".repeat(39), "\\|\\nmore"],
+    },
+    {
+      value: { key: "c".repeat(50) },
+      lines: [`{"key":"${"c".repeat(32)}`, `${"c".repeat(18)}"}`],
+    },
+  ];
+  for (const { value, lines: expected } of cases) {
+    const shaped = shapeCollection(
+      [{ value }],
+      [{ path: "value" }],
+      ["value"],
+      {},
+    );
+    const lines = collectionTable(shaped, null, "items", 0);
+    const dataLines = lines.slice(1, -1);
+    expect(dataLines.map((line) => line.slice(4, -2).trimEnd())).toEqual(
+      expected,
+    );
+    expect(
+      new Set(lines.slice(0, -1).map((line) => Bun.stringWidth(line))).size,
+    ).toBe(1);
+    expect(lines.at(-1)).toBe("Returned 1 of 1 items.");
+    expect(shaped.result.items).toEqual([{ value }]);
+  }
+});
+
+test("table aligns wrapped columns and selection across omitted rows", () => {
+  const fields = ["name", "message", "details"].map((path) => ({ path }));
+  const rows = [
+    { name: "other", message: "ok", details: "short" },
+    { name: "hidden", message: "", details: "" },
+    { name: "prices", message: "a".repeat(42), details: "b".repeat(81) },
+  ];
+  const shaped = shapeCollection(
+    rows,
+    fields,
+    fields.map((f) => f.path),
+    {
+      preview: "2",
+    },
+  );
+  const lines = collectionTable(shaped, 1, "PQs", 0);
+  expect(lines).toEqual([
+    `  | name   | ${"message".padEnd(40)} | ${"details".padEnd(40)} |`,
+    `  | other  | ${"ok".padEnd(40)} | ${"short".padEnd(40)} |`,
+    `  | ${"... 1 row omitted ...".padEnd(92)} |`,
+    `● | prices | ${"a".repeat(40)} | ${"b".repeat(40)} |`,
+    `  |        | ${"aa".padEnd(40)} | ${"b".repeat(40)} |`,
+    `  |        | ${"".padEnd(40)} | ${"b".padEnd(40)} |`,
+    "Returned 2 of 3 PQs.",
+  ]);
+  expect(shaped.result.items).toEqual(rows.filter((_, index) => index !== 1));
+});
+
+test("table truncates at the configured display width and wraps longer limits", () => {
+  const values = [
+    { value: "x".repeat(40) },
+    { value: "x".repeat(41) },
+    { value: `${"a".repeat(39)}👩‍💻y` },
+    { value: `${"b".repeat(39)}|z` },
+  ];
+  const shaped = shapeCollection(values, [{ path: "value" }], ["value"], {});
+  const lines = collectionTable(shaped, null, "items");
+  expect(lines[1]).toContain("x".repeat(40));
+  expect(lines[2]).toContain(`${"x".repeat(39)}…`);
+  expect(lines[3]).toContain(`${"a".repeat(39)}…`);
+  expect(lines[4]).toContain(`${"b".repeat(39)}…`);
+  expect(lines.at(-1)).toBe(
+    "Some cells truncated; use --truncate 0 or -o json for full values.",
+  );
+  expect(shaped.result.items).toEqual(values);
+
+  const exact = collectionTable(
+    shapeCollection(
+      [{ value: "x".repeat(40) }],
+      [{ path: "value" }],
+      ["value"],
+      {},
+    ),
+    null,
+    "items",
+  );
+  expect(exact.at(-1)).toBe("Returned 1 of 1 items.");
+  const one = collectionTable(shaped, null, "items", 1);
+  expect(one[1]).toContain("…");
+  const custom = collectionTable(
+    shapeCollection(
+      [{ value: "x".repeat(61) }],
+      [{ path: "value" }],
+      ["value"],
+      {},
+    ),
+    null,
+    "items",
+    50,
+  );
+  expect(custom[1]).toContain("x".repeat(40));
+  expect(custom[2]).toContain(`${"x".repeat(9)}…`);
+});
+
 test("table renders scalar, nested and empty values without changing data", () => {
   const fields = ["value", "nested.value"].map((path) => ({ path }));
   const data = [
