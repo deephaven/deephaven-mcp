@@ -18,6 +18,14 @@ bun test                 # unit and CLI tests, plus an install from a fake GitHu
 bun run check            # Biome format + lint, and tsc type-check
 ```
 
+For profile-backed, exploratory CLI testing or reproducing a bug, use the
+[CLI testing skill](../.agents/skills/dh-cli-testing/SKILL.md). Its reports are
+written to the Git-ignored `.cli-test-transcripts/` directory; the agent must
+not commit them. Reports retain useful nonsecret details and are checked for
+accidentally exposed secrets before saving.
+The skill's formatter tests run separately:
+`bun test ./.agents/skills/dh-cli-testing/tests/transcript_formatter.test.ts`.
+
 CI (`.github/workflows/ci.yml`) runs `check` on Ubuntu and `test` on Ubuntu,
 macOS and Windows for every pull request and push to `main` or `v3_rewrite`.
 Each publish runs it again without macOS: macOS jobs can wait a long time for a
