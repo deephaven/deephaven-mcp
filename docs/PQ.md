@@ -53,10 +53,13 @@ An explicit target does not change the selected PQ.
 ## List and detail
 
 The list excludes interactive consoles. `●` marks the selected PQ.
+Status represents the designated worker. By default, the list selects
+`status,serial,name,owner`; `--field-preview` limits the selected fields rather
+than selecting 20 fields by default.
 
 ```text
 $ dh pq --filter 'owner = "user-a@example.com" AND status = "Running"' --sort 'name,serial'
-  | Status  | Serial | Name   | Owner              |
+  | status  | serial | name   | owner              |
 ● | Running | 123    | prices | user-a@example.com |
 Returned 1 of 1 PQs.
 ```
@@ -70,9 +73,9 @@ diagnostics.
 
 ```text
 $ dh pq detail 123 --fields name,serial,owner
-Name: prices
-Serial: 123
-Owner: user-a@example.com
+name: prices
+serial: 123
+owner: user-a@example.com
 ```
 
 Detail and diagnostic output can contain secrets from environment variables,

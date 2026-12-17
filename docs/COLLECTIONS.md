@@ -128,6 +128,17 @@ Parent paths retain their subtrees. Field filters and sorting can use fields
 omitted by `--fields`. This selection is inspired by AIP-157 but uses
 command-defined paths, not a protobuf FieldMask.
 
+For selectable nested fields, join the keys shown in human detail output with
+dots, such as `designated.status`. Only command-defined paths are selectable;
+`--fields` does not index into arrays. For an array inside a result, select the
+parent field and use a JSON processor to extract an element:
+
+```sh
+dh pq detail 123 --fields replicas -o json | jq '.replicas[0]'
+```
+
+For a top-level collection, `--viewport=0:1` selects its first item.
+
 `--field-preview N` accepts a positive count and displays up to N fields,
 split between the first `ceil(N/2)` and last `floor(N/2)` fields. The default
 is 20 (10 from each end); `--field-preview all` displays all selected fields.
@@ -143,12 +154,14 @@ and invalid viewport endpoints fail with usage guidance.
 
 ## Human-readable tables
 
-Commands share the table renderer. Omitted field ranges use `...`. Omitted row
-ranges use `... N rows omitted ...`. Selection markers belong to rendering
-metadata, not data columns.
+Commands share the table renderer. Headers use the field names accepted by
+`--fields`; filterable fields are listed in each command's help. Omitted field
+ranges use `...`. Omitted row ranges use `... N rows omitted ...`. Selection
+markers belong to rendering metadata, not data columns. Pipe characters and
+control characters in cells are escaped to keep each row on one line.
 
 ```text
-  | Status  | ... | Owner              |
+  | status  | ... | owner              |
   | Running | ... | alice@example.com  |
   | ... 2 rows omitted ...             |
   | Stopped | ... | dave@example.com   |

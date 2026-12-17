@@ -10,13 +10,12 @@ import { asDhError, cleanupError, DhError, timeoutMs } from "../../errors.ts";
 import { loadCorePlusApi } from "../auth/jsapi.ts";
 import type { Session } from "../auth/signin.ts";
 
-/** Connect a CLI-owned Core+ worker using the Enterprise library's manager. */
-export async function connectCorePlusWorker(
+/** Create a lifecycle-owned manager for Core+ worker connections. */
+export async function createCorePlusManager(
   session: Session,
-  query: QueryInfo,
   lifecycle: CommandLifecycle,
   signal: AbortSignal,
-): Promise<dh.IdeConnection> {
+) {
   if (!session.enterprise) {
     throw new DhError(
       "console_unsupported",
@@ -50,5 +49,16 @@ export async function connectCorePlusWorker(
     }
     throw error;
   }
+  return manager;
+}
+
+/** Connect a CLI-owned Core+ worker using the Enterprise library's manager. */
+export async function connectCorePlusWorker(
+  session: Session,
+  query: QueryInfo,
+  lifecycle: CommandLifecycle,
+  signal: AbortSignal,
+): Promise<dh.IdeConnection> {
+  const manager = await createCorePlusManager(session, lifecycle, signal);
   return await getCoreConnection({ query, corePlusManager: manager });
 }

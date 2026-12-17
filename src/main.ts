@@ -78,6 +78,13 @@ const root = new Command()
   .helpOption("-h, --help", "Show this help.")
   .configureHelp({
     showGlobalOptions: true,
+    /** Show root options only; group options belong to the group's action. */
+    visibleGlobalOptions(cmd) {
+      let root = cmd;
+      while (root.parent) root = root.parent;
+      if (root === cmd) return [];
+      return root.options.filter((option) => !option.hidden);
+    },
     styleTitle: (s) => styleText("bold", s),
     styleCommandText: (s) => styleText(["bold", "magenta"], s),
     styleOptionTerm: blue,

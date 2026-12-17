@@ -116,6 +116,19 @@ function contextFromFlags(cmd: Command, lifecycle: CommandLifecycle): Context {
   };
 }
 
+/** Commander may consume a child's option on an ancestor with the same flag. */
+function commandOptions(cmd: Command): Record<string, unknown> {
+  const options = { ...cmd.opts() };
+  const inherited = cmd.optsWithGlobals();
+  for (const option of cmd.options) {
+    const key = option.attributeName();
+    if (options[key] === undefined && inherited[key] !== undefined) {
+      options[key] = inherited[key];
+    }
+  }
+  return options;
+}
+
 /** Wires `spec` onto `cmd`: arguments, options, the shared handler, then subcommands. */
 export function registerCommand(
   cmd: Command,
@@ -139,7 +152,7 @@ export function registerCommand(
     const out = await spec.run(
       contextFromFlags(self, lifecycle),
       self.processedArgs as (string | undefined)[],
-      self.opts() as never,
+      commandOptions(self) as never,
     );
     result(() => out.human, out.json, out.empty);
     if (out.error) throw out.error;
