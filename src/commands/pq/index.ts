@@ -8,7 +8,7 @@ import {
   PQ_FIELDS,
   PQ_LIST_FIELDS,
 } from "../../actions/pq/fields.ts";
-import { collectionTable, detailLines } from "../../cli/collection.ts";
+import { collectionCsv, detailLines } from "../../cli/collection.ts";
 import { defineCommand } from "../../cli/command.ts";
 import { err } from "../../output.ts";
 import { collectionOptions, fieldOption, type ListOptions } from "./options.ts";
@@ -92,14 +92,7 @@ export const pq = defineCommand<ListOptions>({
     );
     warn(shaped.result.unmatched_fields);
     return {
-      human: () =>
-        collectionTable(
-          shaped,
-          selectedIndex,
-          "PQs",
-          truncate,
-          process.stdout.isTTY ? process.stdout.columns : undefined,
-        ),
+      human: () => collectionCsv(shaped, selectedIndex, "PQs", truncate),
       json: { ...shaped.result, selected_index: selectedIndex },
     };
   },

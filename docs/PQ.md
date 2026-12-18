@@ -52,13 +52,15 @@ An explicit target does not change the selected PQ.
 
 ## List and detail
 
-The list excludes interactive consoles. `●` marks the selected PQ.
+The list excludes interactive consoles. The selected row is reported below the CSV.
 
 ```text
 $ dh pq --filter 'owner = "user-a@example.com" AND status = "Running"' --sort 'name,serial'
-  | status  | serial | name   | owner              |
-● | Running | 123    | prices | user-a@example.com |
+status,serial,name,owner
+Running,123,prices,user-a@example.com
+
 Returned 1 of 1 PQs.
+Selected row: 1 (1-based, excluding header).
 ```
 
 The list shows `Unknown` when a status is unavailable, plus matching and

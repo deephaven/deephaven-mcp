@@ -167,7 +167,7 @@ test("PQ commands and collection options are discoverable from the CLI", async (
   expect(detail.stdout).toContain("--profile <name>");
 });
 
-test("PQ table supports configurable truncation without changing JSON", async () => {
+test("PQ CSV supports configurable truncation without changing JSON", async () => {
   const name = "long-name-".repeat(6);
   const shaped = shapeCollection([{ name }], [{ path: "name" }], ["name"], {});
   const list = spyOn(discovery, "listPqs").mockResolvedValue({
@@ -175,7 +175,7 @@ test("PQ table supports configurable truncation without changing JSON", async ()
     selectedIndex: null,
   });
   const printed = spyOn(output, "result").mockImplementation(() => {});
-  const render = spyOn(collection, "collectionTable");
+  const render = spyOn(collection, "collectionCsv");
   try {
     for (const args of [
       [],
@@ -192,21 +192,16 @@ test("PQ table supports configurable truncation without changing JSON", async ()
     }
     expect(render).not.toHaveBeenCalled();
     const defaultHuman = printed.mock.calls[0]?.[0]();
-    expect(defaultHuman).toContain(`  | ${name.slice(0, 39)}… |`);
+    expect(defaultHuman).toContain(`${name.slice(0, 39)}…`);
     expect(defaultHuman).toContain(
       "Some cells truncated; use --truncate 0 or -o json for full values.",
     );
     const limited = printed.mock.calls[1]?.[0]();
-    expect(limited).toContain(`  | ${name.slice(0, 9)}… |`);
+    expect(limited).toContain(`${name.slice(0, 9)}…`);
     const full = printed.mock.calls[2]?.[0]();
-    expect(full).toEqual([
-      `  | ${"name".padEnd(40)} |`,
-      `  | ${name.slice(0, 40)} |`,
-      `  / ${name.slice(40).padEnd(40)} |`,
-      "Returned 1 of 1 PQs.",
-    ]);
-    const wrapped = printed.mock.calls[3]?.[0]();
-    expect(wrapped).toContain(`  / ${name.slice(40, 49)}…${" ".repeat(30)} |`);
+    expect(full).toEqual(["name", name, "", "Returned 1 of 1 PQs."]);
+    const longer = printed.mock.calls[3]?.[0]();
+    expect(longer).toContain(`${name.slice(0, 49)}…`);
     expect(render).toHaveBeenCalledTimes(4);
     for (const call of printed.mock.calls)
       expect(call[1]).toMatchObject({ items: [{ name }] });
@@ -217,7 +212,7 @@ test("PQ table supports configurable truncation without changing JSON", async ()
   }
 });
 
-test("PQ width warning is limited to human output on a narrow terminal", async () => {
+test("PQ CSV writes one physical line per record before metadata", async () => {
   const script = `
     import { spyOn } from "bun:test";
     import { Command } from "commander";
@@ -226,45 +221,28 @@ test("PQ width warning is limited to human output on a narrow terminal", async (
     import { GLOBAL_OPTIONS, registerCommand } from ${JSON.stringify(new URL("../../src/cli/command.ts", import.meta.url).href)};
     import { CommandLifecycle } from ${JSON.stringify(new URL("../../src/cli/lifecycle.ts", import.meta.url).href)};
     import { pq } from ${JSON.stringify(new URL("../../src/commands/pq/index.ts", import.meta.url).href)};
-    Object.defineProperty(process.stdout, "isTTY", { value: process.argv[1] === "tty" });
-    Object.defineProperty(process.stdout, "columns", {
-      value: process.argv[2] === "unknown" ? undefined : Number(process.argv[2]),
-    });
     const shaped = shapeCollection(
-      [{ name: "abcdefghij" }], [{ path: "name" }], ["name"], {},
+      [{ name: "first\\nline" }, { name: 'comma,"quote"' }],
+      [{ path: "name" }], ["name"], {},
     );
-    spyOn(discovery, "listPqs").mockResolvedValue({ shaped, selectedIndex: null });
+    spyOn(discovery, "listPqs").mockResolvedValue({ shaped, selectedIndex: 1 });
     const root = new Command("dh");
     for (const option of GLOBAL_OPTIONS) root.addOption(option);
     registerCommand(root.command("pq"), pq, new CommandLifecycle());
-    await root.parseAsync(["pq", "-o", process.argv[3]], { from: "user" });
+    await root.parseAsync(["pq"], { from: "user" });
   `;
-  const cases = [
-    { tty: "tty", width: "15", format: "human", warning: true },
-    { tty: "tty", width: "16", format: "human", warning: false },
-    { tty: "tty", width: "unknown", format: "human", warning: false },
-    { tty: "pipe", width: "15", format: "human", warning: false },
-    { tty: "tty", width: "15", format: "json", warning: false },
-    { tty: "tty", width: "15", format: "silent", warning: false },
-  ];
-  for (const { tty, width, format, warning } of cases) {
-    const result = await run([
-      process.execPath,
-      "-e",
-      script,
-      tty,
-      width,
-      format,
-    ]);
-    expect(result.code).toBe(0);
-    expect(result.stderr).toBe("");
-    expect(result.stdout.includes("Table width: 16; terminal width: 15.")).toBe(
-      warning,
-    );
-    if (format === "json")
-      expect(JSON.parse(result.stdout).items).toEqual([{ name: "abcdefghij" }]);
-    if (format === "silent") expect(result.stdout).toBe("");
-  }
+  const result = await run([process.execPath, "-e", script]);
+  expect(result.code).toBe(0);
+  expect(result.stderr).toBe("");
+  expect(result.stdout.split("\n")).toEqual([
+    "name",
+    "first\\nline",
+    '"comma,""quote"""',
+    "",
+    "Returned 2 of 2 PQs.",
+    "Selected row: 2 (1-based, excluding header).",
+    "",
+  ]);
 });
 
 test.each([
@@ -316,7 +294,7 @@ test("PQ reports conflicting field selection options in human and JSON errors", 
   });
 });
 
-test("PQ warns about unmatched fields while aligning an empty preview", async () => {
+test("PQ warns about unmatched fields with an empty preview", async () => {
   const shaped = shapeCollection(
     Array.from({ length: 37 }, (_, index) => ({ name: `pq${index}` })),
     [{ path: "name" }],
@@ -341,9 +319,10 @@ test("PQ warns about unmatched fields while aligning an empty preview", async ()
     );
     const human = printed.mock.calls[0]?.[0]();
     expect(human).toEqual([
-      "  | name                    |",
-      "  | ... 37 rows omitted ... |",
+      "name",
+      "",
       "Returned 0 of 37 PQs.",
+      "Item ranges (zero-based, end-exclusive): none.",
     ]);
     expect(printed.mock.calls[0]?.[1]).toMatchObject({
       items: [],

@@ -145,18 +145,22 @@ cannot be determined.
 Invalid inputs, repeated single-value flags, incompatible item-selection options,
 and invalid viewport endpoints fail with usage guidance.
 
-## Human-readable tables
+## CSV output
 
-Commands share the table renderer. Omitted field ranges use `...`. Omitted row
-ranges use `... N rows omitted ...`. Selection markers belong to rendering
-metadata, not data columns. Continuation lines use `/` at the left edge.
+Human output starts with CSV headers and one physical line per row. Control
+characters are escaped (for example, newlines become `\n`); cells are truncated
+to 40 display columns by default. Use `--truncate 0` to disable truncation or
+`-o json` for exact values. A blank line separates the CSV from metadata,
+including returned item ranges and the selected row when applicable.
 
 ```text
-  | status  | ... | owner              |
-  | Running | ... | alice@example.com  |
-  | ... 2 rows omitted ...             |
-  | Stopped | ... | dave@example.com   |
+status,owner
+Running,alice@example.com
+Stopped,dave@example.com
+
 Returned 2 of 4 PQs; 2 of 4 fields shown.
+Item ranges (zero-based, end-exclusive): [0,1), [3,4).
+Selected row: 1 (1-based, excluding header).
 ```
 
 ## JSON collections

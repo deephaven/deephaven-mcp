@@ -51,7 +51,7 @@ export function collectionOptions(): Option[] {
     ),
     once(
       "--truncate <n>",
-      "Limit each human table cell to N display columns (default 40; 0 disables).",
+      "Limit each CSV cell to N display columns (default 40; 0 disables).",
     ),
   ];
 }
