@@ -325,6 +325,16 @@ export function parseFilter(
   const take = () => tokens[index++];
   /** Parse a comparison, negation, or parenthesized expression. */
   function term(): FilterExpression {
+    const token = tokens[index];
+    if (
+      token &&
+      !token.quoted &&
+      token.text.startsWith("-") &&
+      token.text !== "-"
+    ) {
+      token.text = token.text.slice(1);
+      return { kind: "not", operand: term() };
+    }
     if (peek() === "NOT" || peek() === "-") {
       take();
       return { kind: "not", operand: term() };

@@ -93,6 +93,33 @@ test("filter supports case-sensitive edge wildcards, substring, booleans, enums 
   expect(() => shape({ filter: "enabled = TRUE" })).toThrow();
 });
 
+test("attached negation is recognized only in term position", () => {
+  expect(names({ filter: '-name = "PriceFeed"' })).toEqual([
+    "prices",
+    "OtherFeed",
+  ]);
+  expect(names({ filter: '-(name = "PriceFeed" OR name = "prices")' })).toEqual(
+    ["OtherFeed"],
+  );
+  expect(names({ filter: '--name = "prices"' })).toEqual(["prices"]);
+  const rows = [
+    { name: "-value", number: -4 },
+    { name: "other", number: 4 },
+  ];
+  const schema: Field[] = [
+    { path: "name", type: "string" },
+    { path: "number", type: "number" },
+  ];
+  expect(
+    shapeCollection(rows, schema, undefined, { filter: "name = -value" }).result
+      .items,
+  ).toEqual([{ name: "-value", number: -4 }]);
+  expect(
+    shapeCollection(rows, schema, undefined, { filter: "-number = -4" }).result
+      .items,
+  ).toEqual([{ name: "other", number: 4 }]);
+});
+
 test("sort is stable, numerically sorts serials and reverses after multi-key ordering", () => {
   const sorted = shape({
     sort: " name desc , serial  desc ",

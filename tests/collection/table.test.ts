@@ -59,6 +59,10 @@ test("table filters push safe conjuncts without changing OR or NOT semantics", (
     result: { text: "NOT Name = abc" },
     complete: true,
   });
+  expect(compile('-name = "abc"')).toMatchObject({
+    result: { text: "NOT Name = abc" },
+    complete: true,
+  });
   expect(compile('NOT (name = "abc" AND status = "Running")')).toEqual({
     result: undefined,
     complete: false,

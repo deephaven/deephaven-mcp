@@ -31,6 +31,7 @@ case-insensitive substring match on a string field:
 owner = "user-a@example.com"
 status = "Running"
 enabled = true
+-enabled = true
 name = "*Feed*"
 name : "feed"
 ```
