@@ -85,15 +85,17 @@ export function result(
   human: () => string | string[],
   json: unknown,
   empty = false,
+  humanRaw = false,
 ): void {
   if (empty || isSilent()) return;
   if (isJson()) {
-    out(JSON.stringify(json));
+    const value: unknown = typeof json === "function" ? json() : json;
+    out(JSON.stringify(value));
     return;
   }
   const text = human();
   for (const line of Array.isArray(text) ? text : [text]) {
-    out(styled(line, process.stdout));
+    out(humanRaw ? line : styled(line, process.stdout));
   }
 }
 

@@ -135,6 +135,10 @@ so terminal and directly delivered interrupts reach the child only once.
 
 `Output.human` is for people and `Output.json` for `-o json`. In JSON mode,
 stdout carries only the result and everything else goes to stderr.
+Either output can be supplied as a function, evaluated only when that format
+is printed; neither is evaluated for empty or silent output.
+For filterable or selectable fields, human output uses the actual field names,
+with nested keys shown at their respective levels.
 
 Human lines and notes stay plain text. On a terminal,
 [output.ts](../src/output.ts) colors a leading `✔`, `✖` or `!`, dims `…`

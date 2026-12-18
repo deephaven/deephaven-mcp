@@ -52,13 +52,15 @@ An explicit target does not change the selected PQ.
 
 ## List and detail
 
-The list excludes interactive consoles. `●` marks the selected PQ.
+The list excludes interactive consoles. The selected row is reported below the CSV.
 
 ```text
 $ dh pq --filter 'owner = "user-a@example.com" AND status = "Running"' --sort 'name,serial'
-  | Status  | Serial | Name   | Owner              |
-● | Running | 123    | prices | user-a@example.com |
+status,serial,name,owner
+Running,123,prices,user-a@example.com
+
 Returned 1 of 1 PQs.
+Selected row: 1 (1-based, excluding header).
 ```
 
 The list shows `Unknown` when a status is unavailable, plus matching and
@@ -70,13 +72,13 @@ diagnostics.
 
 ```text
 $ dh pq detail 123 --fields name,serial,owner
-Name: prices
-Serial: 123
-Owner: user-a@example.com
+name: prices
+serial: 123
+owner: user-a@example.com
 ```
 
-Detail and diagnostic output can contain secrets from environment variables,
-JVM arguments, and scripts. JSON writes to stdout. Warnings write to stderr.
+PQ output can contain secrets from environment variables, JVM arguments, and
+scripts. JSON writes to stdout. Warnings write to stderr.
 
 ## Collection shaping
 
@@ -84,8 +86,8 @@ PQ lists support the shared [collection shaping](COLLECTIONS.md) contract.
 `--fields` also applies to `detail`.
 
 ```sh
-dh pq --sort name --fields status,serial,name,owner --preview 2 --field-preview 2
-dh pq -o json --sort name --fields status,serial,name,owner --preview 2 --field-preview 2
+dh pq --sort name --preview 2 --field-preview 2
+dh pq -o json --sort name --preview 2 --field-preview 2
 ```
 
 PQ lists always include `selected_index`. It identifies the selected PQ in

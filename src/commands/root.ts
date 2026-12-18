@@ -7,12 +7,13 @@ import { auth } from "./auth/index.ts";
 import { channel } from "./channel/index.ts";
 import { exec } from "./console/exec.ts";
 import { consoleCommand } from "./console/index.ts";
+import { pq } from "./pq/index.ts";
 
 /** `dh` alone: help and who's logged in. Every command is listed under `commands`. */
 export const rootCommand = defineCommand({
   name: BIN,
   description: "Deephaven command line interface.",
-  commands: [auth, consoleCommand, exec, channel, agents],
+  commands: [auth, consoleCommand, exec, pq, channel, agents],
 
   async run(ctx) {
     let p: Profile | undefined;

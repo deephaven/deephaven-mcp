@@ -162,6 +162,11 @@ export class Store {
     return join(this.dir, "consoles.json");
   }
 
+  /** Location of the owner-only persistent-query selection registry. */
+  get pqDataPath(): string {
+    return join(this.dir, "pqs.json");
+  }
+
   get cacheDir(): string {
     return join(this.dir, "cache");
   }
@@ -194,10 +199,7 @@ export class Store {
 
   /** Reads the owner-only console registry, or a fresh copy of `empty`. */
   async readConsoleData<T extends object>(empty: T): Promise<T> {
-    const data = await readJson<T>(this.consoleDataPath);
-    if (!data) return structuredClone(empty);
-    await this.assertPrivatePath(this.consoleDataPath);
-    return Object.assign(structuredClone(empty), data);
+    return await this.readPrivateData(this.consoleDataPath, empty);
   }
 
   /** Updates the owner-only console registry under the profile-store lock. */
@@ -205,14 +207,50 @@ export class Store {
     empty: T,
     fn: (data: T) => R | Promise<R>,
   ): Promise<R> {
+    return await this.updatePrivateData(this.consoleDataPath, empty, fn);
+  }
+
+  /** Read persistent-query selections without exposing them to other users. */
+  async readPqData<T extends object>(empty: T): Promise<T> {
+    return await this.readPrivateData(this.pqDataPath, empty);
+  }
+
+  /** Update selections under the same lock used by profile changes. */
+  async updatePqData<T extends object, R = void>(
+    empty: T,
+    fn: (data: T) => R | Promise<R>,
+  ): Promise<R> {
+    return await this.updatePrivateData(this.pqDataPath, empty, fn);
+  }
+
+  /** Read an owner-only registry, filling absent data from a fresh default. */
+  private async readPrivateData<T extends object>(
+    path: string,
+    empty: T,
+  ): Promise<T> {
+    const data = await readJson<T>(path);
+    if (!data) return structuredClone(empty);
+    await this.assertPrivatePath(path);
+    return Object.assign(structuredClone(empty), data);
+  }
+
+  /** Update an owner-only registry atomically under the profile-store lock. */
+  private async updatePrivateData<T extends object, R>(
+    path: string,
+    empty: T,
+    fn: (data: T) => R | Promise<R>,
+  ): Promise<R> {
     await this.makeDir(false);
-    const lock = join(this.dir, "config.lock");
-    return await withFileLock(lock, LOCK_WAIT_MS, async () => {
-      const data = await this.readConsoleData(empty);
-      const result = await fn(data);
-      await writeAtomic(this.consoleDataPath, data, 0o600);
-      return result;
-    });
+    return await withFileLock(
+      join(this.dir, "config.lock"),
+      LOCK_WAIT_MS,
+      async () => {
+        const data = await this.readPrivateData(path, empty);
+        const result = await fn(data);
+        await writeAtomic(path, data, 0o600);
+        return result;
+      },
+    );
   }
 
   /** Owner-only directory, re-securing an existing one. Call once per command, before writing. */

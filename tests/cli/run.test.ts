@@ -4,6 +4,7 @@ import { defineCommand, registerCommand } from "../../src/cli/command.ts";
 import { CommandLifecycle } from "../../src/cli/lifecycle.ts";
 import { runWithLifecycle } from "../../src/cli/run.ts";
 import { DhError } from "../../src/errors.ts";
+import { run } from "../helpers.ts";
 
 test("runner: cleans up success and failure and removes signal listeners", async () => {
   for (const fails of [false, true]) {
@@ -171,6 +172,44 @@ test("command registration: separate invocations do not share lifecycles", async
   expect(seen[1]?.aborted).toBe(false);
   expect(second.signal.aborted).toBe(false);
   expect(second.failureReport.target).toBeUndefined();
+});
+
+test("command registration evaluates only the selected output builder", async () => {
+  const script = `
+    import { Command } from "commander";
+    import { GLOBAL_OPTIONS, defineCommand, registerCommand } from ${JSON.stringify(new URL("../../src/cli/command.ts", import.meta.url).href)};
+    import { CommandLifecycle } from ${JSON.stringify(new URL("../../src/cli/lifecycle.ts", import.meta.url).href)};
+    const root = new Command("test");
+    for (const option of GLOBAL_OPTIONS) root.addOption(option);
+    const spec = defineCommand({
+      name: "test",
+      description: "Test lazy output",
+      async run() {
+        return {
+          human: () => { process.stderr.write("human built\\n"); return "human result"; },
+          json: () => { process.stderr.write("json built\\n"); return { value: 1 }; },
+        };
+      },
+    });
+    await registerCommand(root, spec, new CommandLifecycle()).parseAsync(
+      ["-o", process.argv[1]], { from: "user" },
+    );
+  `;
+  expect(await run([process.execPath, "-e", script, "human"])).toEqual({
+    stdout: "human result\n",
+    stderr: "human built\n",
+    code: 0,
+  });
+  expect(await run([process.execPath, "-e", script, "json"])).toEqual({
+    stdout: '{"value":1}\n',
+    stderr: "json built\n",
+    code: 0,
+  });
+  expect(await run([process.execPath, "-e", script, "silent"])).toEqual({
+    stdout: "",
+    stderr: "",
+    code: 0,
+  });
 });
 
 test.skipIf(process.platform === "win32")(

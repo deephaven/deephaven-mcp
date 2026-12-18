@@ -29,9 +29,11 @@ export interface Context {
 
 /** A command's result: what to print for people, and the `-o json` value. */
 export interface Output {
-  /** Printed one line per entry, without `-o json`. */
-  human: string | string[];
-  /** Printed as one JSON value with `-o json`. */
+  /** Human output or a function that builds it when needed. */
+  human: string | string[] | (() => string | string[]);
+  /** Skip generic human styling when the output manages its own presentation. */
+  humanRaw?: boolean;
+  /** A JSON value or a function that builds it when needed. */
   json: unknown;
   /** The command succeeded without a result to print. */
   empty?: boolean;
@@ -116,6 +118,19 @@ function contextFromFlags(cmd: Command, lifecycle: CommandLifecycle): Context {
   };
 }
 
+/** Commander may consume a child's option on an ancestor with the same flag. */
+function commandOptions(cmd: Command): Record<string, unknown> {
+  const options = { ...cmd.opts() };
+  const inherited = cmd.optsWithGlobals();
+  for (const option of cmd.options) {
+    const key = option.attributeName();
+    if (options[key] === undefined && inherited[key] !== undefined) {
+      options[key] = inherited[key];
+    }
+  }
+  return options;
+}
+
 /** Wires `spec` onto `cmd`: arguments, options, the shared handler, then subcommands. */
 export function registerCommand(
   cmd: Command,
@@ -139,9 +154,14 @@ export function registerCommand(
     const out = await spec.run(
       contextFromFlags(self, lifecycle),
       self.processedArgs as (string | undefined)[],
-      self.opts() as never,
+      commandOptions(self) as never,
     );
-    result(() => out.human, out.json, out.empty);
+    result(
+      () => (typeof out.human === "function" ? out.human() : out.human),
+      out.json,
+      out.empty,
+      out.humanRaw,
+    );
     if (out.error) throw out.error;
   });
   // `command()` (not addCommand) so subcommands inherit the root's settings.

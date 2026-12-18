@@ -15,7 +15,8 @@ options to control filtering, ordering, item selection, fields, and JSON shape.
 | `--tail <n>` | Return the last N items in their original order. |
 | `--viewport <start:end>` | Return a zero-based, end-exclusive Python-style slice. |
 | `--fields <paths>` | Select comma-separated field paths in the requested order. |
-| `--field-preview <n\|all>` | Display up to N fields split between the first and last; default 20 (10 from each end). |
+| `--field-preview <n\|all>` | Display up to N available fields split between the first and last; exclusive with `--fields`. |
+| `--truncate <n>` | Limit each human-readable cell to N display columns; default 40, or 0 for no limit. |
 
 Every command documents which fields are filterable, sortable, and selectable
 and each field's type.
@@ -30,6 +31,7 @@ case-insensitive substring match on a string field:
 owner = "user-a@example.com"
 status = "Running"
 enabled = true
+-enabled = true
 name = "*Feed*"
 name : "feed"
 ```
@@ -129,8 +131,10 @@ omitted by `--fields`. This selection is inspired by AIP-157 but uses
 command-defined paths, not a protobuf FieldMask.
 
 `--field-preview N` accepts a positive count and displays up to N fields,
-split between the first `ceil(N/2)` and last `floor(N/2)` fields. The default
-is 20 (10 from each end); `--field-preview all` displays all selected fields.
+split between the first `ceil(N/2)` and last `floor(N/2)` available fields.
+`--field-preview all` displays all available fields. It cannot be combined with
+`--fields`; when neither is supplied, the command's default fields are used.
+Commands without default fields preview the first and last 10 available fields.
 
 Unknown field paths are checked against the field schema, appear in
 `unmatched_fields`, and produce a stderr warning even when no items are returned.
@@ -141,18 +145,25 @@ cannot be determined.
 Invalid inputs, repeated single-value flags, incompatible item-selection options,
 and invalid viewport endpoints fail with usage guidance.
 
-## Human-readable tables
+## CSV output
 
-Commands share the table renderer. Omitted field ranges use `...`. Omitted row
-ranges use `... N rows omitted ...`. Selection markers belong to rendering
-metadata, not data columns.
+Human output starts with CSV headers and one physical line per row. Control
+characters are escaped (for example, newlines become `\n`); cells are truncated
+to 40 display columns by default. Use `--truncate 0` to disable truncation or
+`-o json` for exact values. A blank line separates the CSV from metadata,
+including returned item ranges and the selected row when applicable. Ranges
+are zero-based and end-exclusive. Set `FORCE_COLOR=1` to color columns with a
+24-bit palette designed for dark terminals; a nonempty `NO_COLOR` disables
+CSV colors, and piped output stays plain.
 
 ```text
-  | Status  | ... | Owner              |
-  | Running | ... | alice@example.com  |
-  | ... 2 rows omitted ...             |
-  | Stopped | ... | dave@example.com   |
+status,owner
+Running,alice@example.com
+Stopped,dave@example.com
+
 Returned 2 of 4 PQs; 2 of 4 fields shown.
+Item ranges: [0,1), [3,4).
+Selected row: 1 (1-based, excluding header).
 ```
 
 ## JSON collections

@@ -13,6 +13,8 @@ export const ERROR_CODES = {
     exit: 2,
     description: "Console does not exist",
   },
+  pq_required: { exit: 2, description: "No persistent query is selected" },
+  pq_not_found: { exit: 2, description: "Persistent query does not exist" },
   channel_not_found: {
     exit: 2,
     description: "No published build on that channel",
@@ -34,6 +36,10 @@ export const ERROR_CODES = {
   console_forbidden: {
     exit: 4,
     description: "Server denied access to the console",
+  },
+  pq_forbidden: {
+    exit: 4,
+    description: "Server denied access to the persistent query",
   },
   key_upload_failed: {
     exit: 4,
@@ -60,6 +66,11 @@ export const ERROR_CODES = {
     exit: 5,
     description: "Server rejected the console operation",
   },
+  pq_unsupported: {
+    exit: 5,
+    description: "Server does not support persistent queries",
+  },
+  pq_failed: { exit: 5, description: "Persistent query operation failed" },
   exec_failed: {
     exit: 5,
     description: "Script execution failed",
