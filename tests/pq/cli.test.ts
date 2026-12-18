@@ -1,4 +1,5 @@
 import { expect, spyOn, test } from "bun:test";
+import { stripVTControlCharacters } from "node:util";
 import { Command } from "commander";
 import { shapeCollection } from "../../src/actions/collection/shaping.ts";
 import * as discovery from "../../src/actions/pq/discovery.ts";
@@ -212,7 +213,7 @@ test("PQ CSV supports configurable truncation without changing JSON", async () =
   }
 });
 
-test("PQ CSV writes one physical line per record before metadata", async () => {
+test("PQ CSV colors only when opted in on a terminal", async () => {
   const script = `
     import { spyOn } from "bun:test";
     import { Command } from "commander";
@@ -221,28 +222,67 @@ test("PQ CSV writes one physical line per record before metadata", async () => {
     import { GLOBAL_OPTIONS, registerCommand } from ${JSON.stringify(new URL("../../src/cli/command.ts", import.meta.url).href)};
     import { CommandLifecycle } from ${JSON.stringify(new URL("../../src/cli/lifecycle.ts", import.meta.url).href)};
     import { pq } from ${JSON.stringify(new URL("../../src/commands/pq/index.ts", import.meta.url).href)};
+    Object.defineProperty(process.stdout, "isTTY", { value: process.argv[1] === "tty" });
     const shaped = shapeCollection(
-      [{ name: "first\\nline" }, { name: 'comma,"quote"' }],
-      [{ path: "name" }], ["name"], {},
+      [{ name: "first\\nline", owner: "\`code\`" }, { name: 'comma,"quote"', owner: "other" }],
+      [{ path: "name" }, { path: "owner" }], ["name", "owner"], {},
     );
     spyOn(discovery, "listPqs").mockResolvedValue({ shaped, selectedIndex: 1 });
     const root = new Command("dh");
     for (const option of GLOBAL_OPTIONS) root.addOption(option);
     registerCommand(root.command("pq"), pq, new CommandLifecycle());
-    await root.parseAsync(["pq"], { from: "user" });
+    await root.parseAsync(["pq", "-o", process.argv[2]], { from: "user" });
   `;
-  const result = await run([process.execPath, "-e", script]);
-  expect(result.code).toBe(0);
-  expect(result.stderr).toBe("");
-  expect(result.stdout.split("\n")).toEqual([
-    "name",
-    "first\\nline",
-    '"comma,""quote"""',
+  const expected = [
+    "name,owner",
+    "first\\nline,`code`",
+    '"comma,""quote""",other',
     "",
     "Returned 2 of 2 PQs.",
     "Selected row: 2 (1-based, excluding header).",
     "",
+  ].join("\n");
+  for (const { tty, noColor, forceColor, colored } of [
+    { tty: "tty", noColor: undefined, forceColor: undefined, colored: false },
+    { tty: "tty", noColor: "", forceColor: undefined, colored: false },
+    { tty: "tty", noColor: undefined, forceColor: "1", colored: true },
+    { tty: "tty", noColor: "", forceColor: "1", colored: true },
+    { tty: "tty", noColor: undefined, forceColor: "0", colored: false },
+    { tty: "tty", noColor: undefined, forceColor: "false", colored: false },
+    { tty: "tty", noColor: undefined, forceColor: "", colored: true },
+    { tty: "tty", noColor: "1", forceColor: "1", colored: false },
+    { tty: "pipe", noColor: undefined, forceColor: "1", colored: false },
+  ]) {
+    const result = await run([process.execPath, "-e", script, tty, "human"], {
+      NO_COLOR: noColor,
+      FORCE_COLOR: forceColor,
+      TERM: "xterm",
+    });
+    expect(result.code).toBe(0);
+    expect(result.stderr).toBe("");
+    expect(stripVTControlCharacters(result.stdout)).toBe(expected);
+    expect(result.stdout.includes("\x1b[")).toBe(colored);
+    if (colored) {
+      expect(result.stdout).toContain("\x1b[36m");
+      expect(result.stdout).toContain("\x1b[32m");
+    }
+  }
+  const json = await run([process.execPath, "-e", script, "tty", "json"], {
+    NO_COLOR: undefined,
+    FORCE_COLOR: undefined,
+  });
+  expect(json.code).toBe(0);
+  expect(json.stdout).not.toContain("\x1b[");
+  expect(JSON.parse(json.stdout).items).toEqual([
+    { name: "first\nline", owner: "`code`" },
+    { name: 'comma,"quote"', owner: "other" },
   ]);
+  const silent = await run([process.execPath, "-e", script, "tty", "silent"], {
+    NO_COLOR: undefined,
+    FORCE_COLOR: undefined,
+  });
+  expect(silent.code).toBe(0);
+  expect(silent.stdout).toBe("");
 });
 
 test.each([
@@ -322,7 +362,7 @@ test("PQ warns about unmatched fields with an empty preview", async () => {
       "name",
       "",
       "Returned 0 of 37 PQs.",
-      "Item ranges (zero-based, end-exclusive): none.",
+      "Item ranges: none.",
     ]);
     expect(printed.mock.calls[0]?.[1]).toMatchObject({
       items: [],

@@ -93,6 +93,7 @@ export const pq = defineCommand<ListOptions>({
     warn(shaped.result.unmatched_fields);
     return {
       human: () => collectionCsv(shaped, selectedIndex, "PQs", truncate),
+      humanRaw: true,
       json: { ...shaped.result, selected_index: selectedIndex },
     };
   },

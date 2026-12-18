@@ -85,6 +85,7 @@ export function result(
   human: () => string | string[],
   json: unknown,
   empty = false,
+  humanRaw = false,
 ): void {
   if (empty || isSilent()) return;
   if (isJson()) {
@@ -94,7 +95,7 @@ export function result(
   }
   const text = human();
   for (const line of Array.isArray(text) ? text : [text]) {
-    out(styled(line, process.stdout));
+    out(humanRaw ? line : styled(line, process.stdout));
   }
 }
 

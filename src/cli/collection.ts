@@ -1,6 +1,8 @@
+import { styleText } from "node:util";
 import type { ShapedCollection } from "../actions/collection/shaping.ts";
 
 const DEFAULT_TRUNCATE = 40;
+const CSV_COLORS = ["cyan", "green", "yellow", "magenta"] as const;
 const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
 function valueAt(record: Record<string, unknown>, path: string): unknown {
@@ -77,6 +79,17 @@ export function collectionCsv(
     const field = fields[index];
     return field === undefined ? [] : [field];
   });
+  const color =
+    Boolean(process.stdout.isTTY) &&
+    process.env.FORCE_COLOR !== undefined &&
+    !process.env.NO_COLOR;
+  const paintCell = (cell: string, index: number, header = false): string => {
+    if (!color || !cell) return cell;
+    const columnColor = CSV_COLORS[index % CSV_COLORS.length] ?? "cyan";
+    return styleText(header ? ["bold", columnColor] : columnColor, cell, {
+      stream: process.stdout,
+    });
+  };
   let truncated = false;
   const rows = result.items.map((item) => {
     const cells = columns.map((field) => {
@@ -84,10 +97,15 @@ export function collectionCsv(
       if (cell.truncated) truncated = true;
       return cell.text;
     });
-    return cells.length === 1 && cells[0] === "" ? '""' : cells.join(",");
+    if (cells.length === 1 && cells[0] === "") cells[0] = '""';
+    return cells.map((cell, index) => paintCell(cell, index)).join(",");
   });
   const output = [
-    columns.map((field) => csvCell(escapeControls(field))).join(","),
+    columns
+      .map((field, index) =>
+        paintCell(csvCell(escapeControls(field)), index, true),
+      )
+      .join(","),
     ...rows,
     "",
   ];
@@ -101,12 +119,15 @@ export function collectionCsv(
     const ranges = result.item_ranges
       .map((range) => `[${range.start},${range.end})`)
       .join(", ");
-    output.push(
-      `Item ranges (zero-based, end-exclusive): ${ranges || "none"}.`,
-    );
+    output.push(`Item ranges: ${ranges || "none"}.`);
   }
   if (selected !== null)
     output.push(`Selected row: ${selected + 1} (1-based, excluding header).`);
+  if (color) {
+    for (let i = rows.length + 2; i < output.length; i++) {
+      output[i] = styleText("dim", output[i] ?? "", { stream: process.stdout });
+    }
+  }
   if (truncated)
     output.push(
       "Some cells truncated; use --truncate 0 or -o json for full values.",

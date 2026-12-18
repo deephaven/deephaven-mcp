@@ -151,7 +151,9 @@ Human output starts with CSV headers and one physical line per row. Control
 characters are escaped (for example, newlines become `\n`); cells are truncated
 to 40 display columns by default. Use `--truncate 0` to disable truncation or
 `-o json` for exact values. A blank line separates the CSV from metadata,
-including returned item ranges and the selected row when applicable.
+including returned item ranges and the selected row when applicable. Ranges
+are zero-based and end-exclusive. Set `FORCE_COLOR=1` to color columns on a
+terminal; a nonempty `NO_COLOR` disables CSV colors, and piped output stays plain.
 
 ```text
 status,owner
@@ -159,7 +161,7 @@ Running,alice@example.com
 Stopped,dave@example.com
 
 Returned 2 of 4 PQs; 2 of 4 fields shown.
-Item ranges (zero-based, end-exclusive): [0,1), [3,4).
+Item ranges: [0,1), [3,4).
 Selected row: 1 (1-based, excluding header).
 ```
 

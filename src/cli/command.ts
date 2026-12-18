@@ -31,6 +31,8 @@ export interface Context {
 export interface Output {
   /** Human output or a function that builds it when needed. */
   human: string | string[] | (() => string | string[]);
+  /** Skip generic human styling when the output manages its own presentation. */
+  humanRaw?: boolean;
   /** A JSON value or a function that builds it when needed. */
   json: unknown;
   /** The command succeeded without a result to print. */
@@ -158,6 +160,7 @@ export function registerCommand(
       () => (typeof out.human === "function" ? out.human() : out.human),
       out.json,
       out.empty,
+      out.humanRaw,
     );
     if (out.error) throw out.error;
   });

@@ -48,7 +48,7 @@ test("CSV places row and field omissions and selection after the records", () =>
     "a4,e4",
     "",
     "Returned 2 of 5 items; 2 of 5 fields shown.",
-    "Item ranges (zero-based, end-exclusive): [0,1), [4,5).",
+    "Item ranges: [0,1), [4,5).",
     "Selected row: 2 (1-based, excluding header).",
   ]);
 });
@@ -93,7 +93,7 @@ test("CSV renders empty results, omitted rows, and empty fields", () => {
     "name",
     "",
     "Returned 0 of 1 PQs.",
-    "Item ranges (zero-based, end-exclusive): none.",
+    "Item ranges: none.",
   ]);
   const missing = shapeCollection([{}], fields, ["name"], {});
   expect(collectionCsv(missing, null, "PQs").slice(0, 2)).toEqual([
