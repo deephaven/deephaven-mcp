@@ -224,8 +224,10 @@ test("PQ CSV colors only when opted in on a terminal", async () => {
     import { pq } from ${JSON.stringify(new URL("../../src/commands/pq/index.ts", import.meta.url).href)};
     Object.defineProperty(process.stdout, "isTTY", { value: process.argv[1] === "tty" });
     const shaped = shapeCollection(
-      [{ name: "first\\nline", owner: "\`code\`" }, { name: 'comma,"quote"', owner: "other" }],
-      [{ path: "name" }, { path: "owner" }], ["name", "owner"], {},
+      [{ name: "first\\nline", owner: "\`code\`", c: "three", d: "four", e: "five", f: "six" },
+       { name: 'comma,"quote"', owner: "other", c: "3", d: "4", e: "5", f: "6" }],
+      ["name", "owner", "c", "d", "e", "f"].map((path) => ({ path })),
+      ["name", "owner", "c", "d", "e", "f"], {},
     );
     spyOn(discovery, "listPqs").mockResolvedValue({ shaped, selectedIndex: 1 });
     const root = new Command("dh");
@@ -234,9 +236,9 @@ test("PQ CSV colors only when opted in on a terminal", async () => {
     await root.parseAsync(["pq", "-o", process.argv[2]], { from: "user" });
   `;
   const expected = [
-    "name,owner",
-    "first\\nline,`code`",
-    '"comma,""quote""",other',
+    "name,owner,c,d,e,f",
+    "first\\nline,`code`,three,four,five,six",
+    '"comma,""quote""",other,3,4,5,6',
     "",
     "Returned 2 of 2 PQs.",
     "Selected row: 2 (1-based, excluding header).",
@@ -263,8 +265,18 @@ test("PQ CSV colors only when opted in on a terminal", async () => {
     expect(stripVTControlCharacters(result.stdout)).toBe(expected);
     expect(result.stdout.includes("\x1b[")).toBe(colored);
     if (colored) {
-      expect(result.stdout).toContain("\x1b[36m");
-      expect(result.stdout).toContain("\x1b[32m");
+      const header = result.stdout.split("\n")[0] ?? "";
+      const colors = header
+        .split(",")
+        .map((cell) => cell.slice(0, cell.indexOf("m") + 1));
+      expect(colors).toEqual([
+        "\x1b[38;2;253;151;31m",
+        "\x1b[38;2;102;217;239m",
+        "\x1b[38;2;190;132;255m",
+        "\x1b[38;2;249;38;114m",
+        "\x1b[38;2;230;219;116m",
+        "\x1b[38;2;253;151;31m",
+      ]);
     }
   }
   const json = await run([process.execPath, "-e", script, "tty", "json"], {
@@ -274,8 +286,15 @@ test("PQ CSV colors only when opted in on a terminal", async () => {
   expect(json.code).toBe(0);
   expect(json.stdout).not.toContain("\x1b[");
   expect(JSON.parse(json.stdout).items).toEqual([
-    { name: "first\nline", owner: "`code`" },
-    { name: 'comma,"quote"', owner: "other" },
+    {
+      name: "first\nline",
+      owner: "`code`",
+      c: "three",
+      d: "four",
+      e: "five",
+      f: "six",
+    },
+    { name: 'comma,"quote"', owner: "other", c: "3", d: "4", e: "5", f: "6" },
   ]);
   const silent = await run([process.execPath, "-e", script, "tty", "silent"], {
     NO_COLOR: undefined,

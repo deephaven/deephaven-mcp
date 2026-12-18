@@ -152,8 +152,9 @@ characters are escaped (for example, newlines become `\n`); cells are truncated
 to 40 display columns by default. Use `--truncate 0` to disable truncation or
 `-o json` for exact values. A blank line separates the CSV from metadata,
 including returned item ranges and the selected row when applicable. Ranges
-are zero-based and end-exclusive. Set `FORCE_COLOR=1` to color columns on a
-terminal; a nonempty `NO_COLOR` disables CSV colors, and piped output stays plain.
+are zero-based and end-exclusive. Set `FORCE_COLOR=1` to color columns with a
+24-bit palette designed for dark terminals; a nonempty `NO_COLOR` disables
+CSV colors, and piped output stays plain.
 
 ```text
 status,owner

@@ -2,7 +2,14 @@ import { styleText } from "node:util";
 import type { ShapedCollection } from "../actions/collection/shaping.ts";
 
 const DEFAULT_TRUNCATE = 40;
-const CSV_COLORS = ["cyan", "green", "yellow", "magenta"] as const;
+// csvlens's dark-terminal column palette.
+const CSV_COLORS = [
+  "253;151;31",
+  "102;217;239",
+  "190;132;255",
+  "249;38;114",
+  "230;219;116",
+] as const;
 const graphemes = new Intl.Segmenter(undefined, { granularity: "grapheme" });
 
 function valueAt(record: Record<string, unknown>, path: string): unknown {
@@ -82,13 +89,15 @@ export function collectionCsv(
   const color =
     Boolean(process.stdout.isTTY) &&
     process.env.FORCE_COLOR !== undefined &&
-    !process.env.NO_COLOR;
+    !process.env.NO_COLOR &&
+    styleText("cyan", "x", { stream: process.stdout }) !== "x";
   const paintCell = (cell: string, index: number, header = false): string => {
     if (!color || !cell) return cell;
-    const columnColor = CSV_COLORS[index % CSV_COLORS.length] ?? "cyan";
-    return styleText(header ? ["bold", columnColor] : columnColor, cell, {
-      stream: process.stdout,
-    });
+    const columnColor = CSV_COLORS[index % CSV_COLORS.length] ?? CSV_COLORS[0];
+    const text = header
+      ? styleText("bold", cell, { stream: process.stdout })
+      : cell;
+    return `\x1b[38;2;${columnColor}m${text}\x1b[39m`;
   };
   let truncated = false;
   const rows = result.items.map((item) => {
