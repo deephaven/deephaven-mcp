@@ -1,5 +1,6 @@
 import { listConsoles } from "../../actions/console/actions.ts";
 import { defineCommand } from "../../cli/command.ts";
+import { objectCommand } from "../object/index.ts";
 import { create } from "./create.ts";
 import { defaults } from "./default.ts";
 import { remove } from "./delete.ts";
@@ -11,7 +12,7 @@ import { use } from "./use.ts";
 export const consoleCommand = defineCommand({
   name: "console",
   description: "Manage interactive consoles.",
-  commands: [detail, use, create, exec, defaults, remove],
+  commands: [detail, use, create, exec, objectCommand(), defaults, remove],
 
   async run(ctx) {
     const consoles = await listConsoles(

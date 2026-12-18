@@ -31,6 +31,18 @@ macOS and Windows for every pull request and push to `main` or `v3_rewrite`.
 Each publish runs it again without macOS: macOS jobs can wait a long time for a
 hosted runner, or be cancelled when none is free.
 
+## Built-in plugins
+
+Built-in plugins, such as `table`, live in `src/plugins/builtin/<name>/` and
+are written like any plugin, with `definePlugin` from `@deephaven/cli-plugin`
+(`packages/cli-plugin/`, a workspace package). `bun run build` checks and
+bundles each one into the binary. From source, `dh` reads each definition for
+its views, and bundles its code only when a view runs.
+
+Tests against a real Community server are skipped unless
+`DH_TEST_DHC_PSK_URL` (such as `localhost:10123`) and `DH_TEST_DHC_PSK` are
+set; see `tests/object/live.test.ts` for a `docker run` that starts one.
+
 ## How auto-update works
 
 Channels, publishing and versions are described in

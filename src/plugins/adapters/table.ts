@@ -66,6 +66,11 @@ export class TableAdapter extends Adapter {
   close(): void {
     this.#table.close();
   }
+
+  /** The table behind `value`, if it's a table adapter. */
+  static unwrap(value: unknown): dh.Table | undefined {
+    return value instanceof TableAdapter ? value.#table : undefined;
+  }
 }
 
 export class ColumnAdapter extends Adapter {
@@ -147,6 +152,12 @@ const CELL_WRAPPERS: Record<
   long: (scope, cell: dh.LongWrapper) => new LongWrapperAdapter(scope, cell),
   "java.time.Instant": (scope, cell: dh.DateWrapper) =>
     new DateWrapperAdapter(scope, cell),
+  "java.time.ZonedDateTime": (scope, cell: dh.DateWrapper) =>
+    new DateWrapperAdapter(scope, cell),
+  "java.time.LocalDate": (scope, cell: dh.LocalDateWrapper) =>
+    new LocalDateWrapperAdapter(scope, cell),
+  "java.time.LocalTime": (scope, cell: dh.LocalTimeWrapper) =>
+    new LocalTimeWrapperAdapter(scope, cell),
   "java.math.BigDecimal": (scope, cell: dh.BigDecimalWrapper) =>
     new BigDecimalWrapperAdapter(scope, cell),
   "java.math.BigInteger": (scope, cell: dh.BigIntegerWrapper) =>
@@ -168,9 +179,11 @@ export class ViewportRowAdapter extends Adapter {
 
   get(column: ColumnAdapter): unknown {
     const real = ColumnAdapter.unwrap(this, "get", column);
-    const cell = this.#row.get(real);
+    const cell: unknown = this.#row.get(real);
+    if (cell === null || typeof cell !== "object") return cell;
     const wrap = CELL_WRAPPERS[real.type];
-    return cell == null || !wrap ? cell : wrap(this.scope, cell as never);
+    // Any other JS API value, as its text.
+    return wrap ? wrap(this.scope, cell as never) : String(cell);
   }
 }
 
@@ -203,6 +216,78 @@ export class LongWrapperAdapter extends Adapter {
 /** `asDate()` is left out: a `Date` can't cross the sandbox. */
 export class DateWrapperAdapter extends LongWrapperAdapter {
   static override readonly typeName: string = "DateWrapper";
+}
+
+export class LocalDateWrapperAdapter extends Adapter {
+  static override readonly typeName: string = "LocalDateWrapper";
+  static readonly checked: OnlyJsApiMembers<
+    LocalDateWrapperAdapter,
+    dh.LocalDateWrapper
+  > = true;
+  readonly #value: dh.LocalDateWrapper;
+
+  constructor(scope: AdapterScope, value: dh.LocalDateWrapper) {
+    super(scope);
+    this.#value = value;
+  }
+
+  getYear(): number {
+    return this.#value.getYear();
+  }
+
+  getMonthValue(): number {
+    return this.#value.getMonthValue();
+  }
+
+  getDayOfMonth(): number {
+    return this.#value.getDayOfMonth();
+  }
+
+  override valueOf(): string {
+    return this.#value.valueOf();
+  }
+
+  override toString(): string {
+    return this.#value.toString();
+  }
+}
+
+export class LocalTimeWrapperAdapter extends Adapter {
+  static override readonly typeName: string = "LocalTimeWrapper";
+  static readonly checked: OnlyJsApiMembers<
+    LocalTimeWrapperAdapter,
+    dh.LocalTimeWrapper
+  > = true;
+  readonly #value: dh.LocalTimeWrapper;
+
+  constructor(scope: AdapterScope, value: dh.LocalTimeWrapper) {
+    super(scope);
+    this.#value = value;
+  }
+
+  getHour(): number {
+    return this.#value.getHour();
+  }
+
+  getMinute(): number {
+    return this.#value.getMinute();
+  }
+
+  getSecond(): number {
+    return this.#value.getSecond();
+  }
+
+  getNano(): number {
+    return this.#value.getNano();
+  }
+
+  override valueOf(): string {
+    return this.#value.valueOf();
+  }
+
+  override toString(): string {
+    return this.#value.toString();
+  }
 }
 
 export class BigDecimalWrapperAdapter extends Adapter {

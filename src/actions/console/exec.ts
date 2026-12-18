@@ -69,7 +69,7 @@ export interface ExecSource {
   code: string;
 }
 
-interface ExecTarget {
+export interface ExecTarget {
   /** Authenticated server and selected console. */
   session: Session;
   /** Resolved console, including the synthetic Community shared console. */
@@ -78,12 +78,16 @@ interface ExecTarget {
   created: boolean;
 }
 
-/** Resolve an explicit console, the profile selection, or a new Enterprise console. */
+/**
+ * Resolve an explicit console, the profile selection, or one running console;
+ * with `create`, a new Enterprise console when none is running.
+ */
 export async function resolveExecTarget(
   store: Store,
   target: string | undefined,
   profileFlag: string | undefined,
   lifecycle: CommandLifecycle,
+  create = true,
 ): Promise<ExecTarget> {
   if (target !== undefined) {
     if (!target.trim()) {
@@ -96,7 +100,7 @@ export async function resolveExecTarget(
       lifecycle,
     );
   }
-  return await resolveDefaultExecTarget(store, profileFlag, lifecycle);
+  return await resolveDefaultExecTarget(store, profileFlag, lifecycle, create);
 }
 
 /** Resolve and validate an explicitly named Community or Enterprise console. */
@@ -149,6 +153,7 @@ async function resolveDefaultExecTarget(
   store: Store,
   profileFlag: string | undefined,
   lifecycle: CommandLifecycle,
+  create: boolean,
 ): Promise<ExecTarget> {
   const session = await (profileFlag
     ? sessionForTarget(store, "", profileFlag, lifecycle)
@@ -165,6 +170,7 @@ async function resolveDefaultExecTarget(
     session,
     profileFlag,
     lifecycle,
+    create,
   );
 }
 
@@ -174,6 +180,7 @@ async function resolveEnterpriseDefaultExecTarget(
   session: Session,
   profileFlag: string | undefined,
   lifecycle: CommandLifecycle,
+  create: boolean,
 ): Promise<ExecTarget> {
   const identity = identityOf(session);
   const registry = await store.readConsoleData(EMPTY_CONSOLE_REGISTRY);
@@ -200,6 +207,13 @@ async function resolveEnterpriseDefaultExecTarget(
       "usage",
       "Multiple consoles are running",
       "Use `--console <shortcode-or-id>` to choose one.",
+    );
+  }
+  if (!create) {
+    throw new DhError(
+      "console_required",
+      "No console is running",
+      "Run `dh console create`, or use `--console <shortcode-or-id>`.",
     );
   }
   const console = await createConsole(store, profileFlag, {}, false, lifecycle);
@@ -402,7 +416,7 @@ async function openIdeSession(
 ): Promise<dh.IdeSession> {
   try {
     if (session.community)
-      return await openCommunityIdeSession(session, signal);
+      return await openCommunityIdeSession(session, console, lifecycle, signal);
     return await openEnterpriseIdeSession(session, console, lifecycle, signal);
   } catch (e) {
     signal.throwIfAborted();
@@ -418,21 +432,43 @@ async function openIdeSession(
   }
 }
 
-/** Open and start the Community shared-console IDE session. */
-async function openCommunityIdeSession(
+/** The console's worker connection: Community's server, or the Enterprise query's worker. */
+export async function openConsoleConnection(
   session: Session,
+  console: ConsoleInfo,
+  lifecycle: CommandLifecycle,
   signal: AbortSignal,
-): Promise<dh.IdeSession> {
-  if (!session.community) {
+): Promise<dh.IdeConnection> {
+  if (session.community) {
+    const ide = await session.community.client.getAsIdeConnection();
+    signal.throwIfAborted();
+    await ide.running();
+    signal.throwIfAborted();
+    return ide;
+  }
+  if (!session.enterprise) {
     throw new DhError(
       "console_unsupported",
       "The server cannot run scripts in this console",
     );
   }
-  const ide = await session.community.client.getAsIdeConnection();
+  const query = await getQueryInfoForNameOrSerial({
+    client: session.enterprise.client,
+    dh: session.enterprise.dhe,
+    queryNameOrSerial: console.id,
+  });
   signal.throwIfAborted();
-  await ide.running();
-  signal.throwIfAborted();
+  return await connectCorePlusWorker(session, query, lifecycle, signal);
+}
+
+/** Open and start the Community shared-console IDE session. */
+async function openCommunityIdeSession(
+  session: Session,
+  console: ConsoleInfo,
+  lifecycle: CommandLifecycle,
+  signal: AbortSignal,
+): Promise<dh.IdeSession> {
+  const ide = await openConsoleConnection(session, console, lifecycle, signal);
   const languages = await ide.getConsoleTypes();
   signal.throwIfAborted();
   const language =
@@ -461,13 +497,7 @@ async function openEnterpriseIdeSession(
     );
   }
   const language = sessionLanguage(console.language);
-  const query = await getQueryInfoForNameOrSerial({
-    client: session.enterprise.client,
-    dh: session.enterprise.dhe,
-    queryNameOrSerial: console.id,
-  });
-  signal.throwIfAborted();
-  const ide = await connectCorePlusWorker(session, query, lifecycle, signal);
+  const ide = await openConsoleConnection(session, console, lifecycle, signal);
   signal.throwIfAborted();
   return await ide.startSession(language);
 }

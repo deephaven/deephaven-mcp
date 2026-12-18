@@ -51,6 +51,7 @@ dh pq exec -c 'x = 1' --pq name:12345
 ```text
 $ dh pq --filter 'owner = "user-a@example.com" AND status = "Running"' --sort 'name,serial'
   | Status  | Serial | Name   | Owner              |
+  | ------- | ------ | ------ | ------------------ |
 ● | Running | 123    | prices | user-a@example.com |
 Returned 1 of 1 PQs.
 
@@ -118,7 +119,8 @@ headerless. Existing commands remain unchanged.
   item is returned. Filter and sort may use unselected fields.
 - Invalid inputs and repeated single-value flags fail with usage guidance.
 - Share human table rendering with other tabular output, including Deephaven
-  tables; support PQ's selection marker without making it a data column.
+  tables: a separator row after the header and an always-present count line.
+  Support PQ's selection marker without making it a data column.
 - For table output using collection shaping, `--columns` aliases `--fields`;
   specifying both is invalid. Reserve `--where` for native table expressions
   and `--column-preview` as a potential table alias. Table filtering is a
@@ -127,6 +129,7 @@ headerless. Existing commands remain unchanged.
 ```text
 $ dh pq --sort name --fields status,serial,name,owner --preview 2 --field-preview 2
   | Status  | ... | Owner              |
+  | ------- | --- | ------------------ |
   | Running | ... | alice@example.com  |
   | ... 2 rows omitted ...             |
   | Stopped | ... | dave@example.com   |

@@ -57,10 +57,12 @@ The simplest [object id](#object-ids) is the object's name:
 
 ```text
 $ dh object table my_tbl --reverse
-Symbol  Price   Change
-GOOG    176.85  +0.60
-MSFT    411.10  -0.35
-AAPL    189.42  +1.20
+| Symbol | Price  | Change |
+| ------ | ------ | ------ |
+| GOOG   | 176.85 | 0.6    |
+| MSFT   | 411.1  | -0.35  |
+| AAPL   | 189.42 | 1.2    |
+Returned 3 of 3 rows.
 
 $ dh object ui my_el
 [flex]
@@ -78,10 +80,12 @@ view's options too, and checks them once it knows the object's type:
 $ dh object detail my_tbl --reverse
 type: Table
 
-Symbol  Price   Change
-GOOG    176.85  +0.60
-MSFT    411.10  -0.35
-AAPL    189.42  +1.20
+| Symbol | Price  | Change |
+| ------ | ------ | ------ |
+| GOOG   | 176.85 | 0.6    |
+| MSFT   | 411.1  | -0.35  |
+| AAPL   | 189.42 | 1.2    |
+Returned 3 of 3 rows.
 
 More options: `dh object table --help`
 
@@ -181,10 +185,12 @@ An id with segments works anywhere a name does:
 
 ```text
 $ dh object table my_dash/ui-dashboard:1 --reverse
-Symbol  Price   Change
-GOOG    176.85  +0.60
-MSFT    411.10  -0.35
-AAPL    189.42  +1.20
+| Symbol | Price  | Change |
+| ------ | ------ | ------ |
+| GOOG   | 176.85 | 0.6    |
+| MSFT   | 411.1  | -0.35  |
+| AAPL   | 189.42 | 1.2    |
+Returned 3 of 3 rows.
 
 $ dh object ui my_dash/ui-dashboard:3
 [flex]
