@@ -20,5 +20,5 @@
     "noUncheckedIndexedAccess": true,
     "noImplicitOverride": true
   },
-  "include": ["src", "scripts", "tests", "packages"]
+  "include": ["src", "scripts", "tests", "packages", ".agents/**/*.ts"]
 }
