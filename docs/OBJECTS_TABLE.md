@@ -10,9 +10,11 @@ view for the `Table` type, and no object resolver:
 ```text
 $ dh object table my_tbl
 | Symbol | Price  | Change |
+| ------ | ------ | ------ |
 | AAPL   | 189.42 | 1.2    |
 | MSFT   | 411.1  | -0.35  |
 | GOOG   | 176.85 | 0.6    |
+Returned 3 of 3 rows.
 ```
 
 A table reached by locator, such as one in a dashboard, is shown the same
@@ -24,11 +26,12 @@ way: `dh object table my_dash/ui-dashboard:1`.
 [preview](COLLECTIONS.md#item-selection) of collection shaping. A table with
 more rows shows its first 10 and last 10, with one line in place of the rest. A
 table with more columns shows its first 10 and last 10, with a `...` column in
-place of the rest. When anything is omitted, a last line says how much was shown:
+place of the rest. A last line says how many rows were shown:
 
 ```text
 $ dh object table prices
 | Seq | Price  |
+| --- | ------ |
 | 0   | 100    |
 | 1   | 100.25 |
 | 2   | 100.5  |
@@ -53,7 +56,7 @@ $ dh object table prices
 Returned 20 of 1000 rows.
 ```
 
-With columns omitted too, the last line ends with them, such as
+With columns omitted, the last line ends with them, such as
 `Returned 20 of 1000 rows; 20 of 42 columns shown.`
 
 Options to choose rows and columns are coming in a separate table design,
@@ -87,9 +90,11 @@ rows shown are the table's last 10, last first.
 ```text
 $ dh object table my_tbl --reverse
 | Symbol | Price  | Change |
+| ------ | ------ | ------ |
 | GOOG   | 176.85 | 0.6    |
 | MSFT   | 411.1  | -0.35  |
 | AAPL   | 189.42 | 1.2    |
+Returned 3 of 3 rows.
 ```
 
 ## JSON

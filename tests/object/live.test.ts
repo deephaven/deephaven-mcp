@@ -79,19 +79,21 @@ describe.skipIf(!LIVE)("dh object on a real server", () => {
     expect(small.stdout).toBe(
       [
         "| Symbol | Price  |",
+        "| ------ | ------ |",
         "| AAPL   | 189.42 |",
         "| MSFT   | 411.1  |",
         "| GOOG   | 176.85 |",
+        "Returned 3 of 3 rows.",
         "",
       ].join("\n"),
     );
     const reversed = await dh(["object", "table", "obj_small", "--reverse"]);
-    expect(reversed.stdout.split("\n")[1]).toBe("| GOOG   | 176.85 |");
+    expect(reversed.stdout.split("\n")[2]).toBe("| GOOG   | 176.85 |");
 
     const prices = await dh(["object", "table", "obj_prices", "--reverse"]);
     const lines = prices.stdout.trimEnd().split("\n");
-    expect(lines[1]).toBe("| 999 | 349.75 |");
-    expect(lines[11]).toBe("| ... 980 rows omitted ... |");
+    expect(lines[2]).toBe("| 999 | 349.75 |");
+    expect(lines[12]).toBe("| ... 980 rows omitted ... |");
     expect(lines.at(-1)).toBe("Returned 20 of 1000 rows.");
 
     const wide = await dh(["object", "table", "obj_wide", "-o", "json"]);
@@ -110,9 +112,11 @@ describe.skipIf(!LIVE)("dh object on a real server", () => {
         "type: Table",
         "",
         "| Symbol | Price  |",
+        "| ------ | ------ |",
         "| GOOG   | 176.85 |",
         "| MSFT   | 411.1  |",
         "| AAPL   | 189.42 |",
+        "Returned 3 of 3 rows.",
         "",
         "More options: `dh object table --help`",
         "",
@@ -162,6 +166,6 @@ describe.skipIf(!LIVE)("dh object on a real server", () => {
     const binary = [join(dir, binaryName(PLATFORM))];
     const out = await dh(["object", "table", "obj_small"], binary);
     expect(out.code, out.stderr).toBe(0);
-    expect(out.stdout.split("\n")[1]).toBe("| AAPL   | 189.42 |");
+    expect(out.stdout.split("\n")[2]).toBe("| AAPL   | 189.42 |");
   }, 120_000);
 });

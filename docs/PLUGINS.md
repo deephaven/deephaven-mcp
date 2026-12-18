@@ -18,6 +18,7 @@ Plugins add to what `dh` can do. There are two kinds:
 ```text
 $ dh plugin
 | Package                          | Source   | State       | Type                   | View         | Locator |
+| -------------------------------- | -------- | ----------- | ---------------------- | ------------ | ------- |
 | table                            | built-in | ok          | Table                  | table        | no      |
 | ui                               | built-in | ok          | deephaven.ui.Element   | ui           | yes     |
 | ui                               | built-in | ok          | deephaven.ui.Dashboard | ui-dashboard | yes     |

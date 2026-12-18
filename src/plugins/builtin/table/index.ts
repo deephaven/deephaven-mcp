@@ -126,7 +126,7 @@ function text(cell: Cell): string {
   return cell === null ? "null" : String(cell);
 }
 
-/** The pipe table, with the omitted rows' line and the summary line. */
+/** The pipe table, with the omitted rows' line and the count line. */
 function render(s: Shaped): string[] {
   const header: string[] = s.columns.map((c) => c.name);
   const body: string[][] = s.items.map((item) =>
@@ -143,24 +143,21 @@ function render(s: Shaped): string[] {
   const line = (cells: string[]) =>
     `| ${cells.map((c, i) => c.padEnd(widths[i] ?? 0)).join(" | ")} |`;
 
-  const lines = [line(header), ...body.map(line)];
+  const separator = line(widths.map((w) => "-".repeat(w)));
+  const lines = [line(header), separator, ...body.map(line)];
   if (s.gapAt !== null) {
     const width = lines[0]?.length ?? 0;
     const omitted = `| ... ${s.omitted_items} rows omitted ...`;
     lines.splice(
-      s.gapAt + 1,
+      s.gapAt + 2,
       0,
       `${omitted.padEnd(Math.max(width - 1, omitted.length + 1))}|`,
     );
   }
-  if (!s.is_complete) {
-    const columns = s.omitted_fields
-      ? `; ${s.columns.length} of ${s.total_fields} columns shown`
-      : "";
-    lines.push(
-      `Returned ${s.items.length} of ${s.total_items} rows${columns}.`,
-    );
-  }
+  const columns = s.omitted_fields
+    ? `; ${s.columns.length} of ${s.total_fields} columns shown`
+    : "";
+  lines.push(`Returned ${s.items.length} of ${s.total_items} rows${columns}.`);
   return lines;
 }
 

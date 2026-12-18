@@ -102,16 +102,18 @@ describe("obj-2: table", () => {
     expect(await show(small())).toEqual({
       lines: [
         "| Symbol | Price  |",
+        "| ------ | ------ |",
         "| AAPL   | 189.42 |",
         "| MSFT   | 411.1  |",
         "| GOOG   | 176.85 |",
+        "Returned 3 of 3 rows.",
       ],
     });
   });
 
   it("reverses a small table", async () => {
     const out = await show(small(), { reverse: true });
-    expect(out.lines?.slice(1)).toEqual([
+    expect(out.lines?.slice(2, 5)).toEqual([
       "| GOOG   | 176.85 |",
       "| MSFT   | 411.1  |",
       "| AAPL   | 189.42 |",
@@ -141,13 +143,14 @@ describe("obj-2: table", () => {
   it("shows a long table's first and last 10 rows", async () => {
     const table = prices();
     const lines = (await show(table)).lines ?? [];
-    expect(lines).toHaveLength(23);
-    expect(lines.slice(0, 3)).toEqual([
+    expect(lines).toHaveLength(24);
+    expect(lines.slice(0, 4)).toEqual([
       "| Seq | Price  |",
+      "| --- | ------ |",
       "| 0   | 100    |",
       "| 1   | 100.25 |",
     ]);
-    expect(lines[11]).toBe("| ... 980 rows omitted ... |");
+    expect(lines[12]).toBe("| ... 980 rows omitted ... |");
     expect(lines.slice(-2)).toEqual([
       "| 999 | 349.75 |",
       "Returned 20 of 1000 rows.",
@@ -161,10 +164,10 @@ describe("obj-2: table", () => {
 
   it("reverses before the row limit", async () => {
     const lines = (await show(prices(), { reverse: true })).lines ?? [];
-    expect(lines[1]).toBe("| 999 | 349.75 |");
-    expect(lines[10]).toBe("| 990 | 347.5  |");
-    expect(lines[12]).toBe("| 9   | 102.25 |");
-    expect(lines[21]).toBe("| 0   | 100    |");
+    expect(lines[2]).toBe("| 999 | 349.75 |");
+    expect(lines[11]).toBe("| 990 | 347.5  |");
+    expect(lines[13]).toBe("| 9   | 102.25 |");
+    expect(lines[22]).toBe("| 0   | 100    |");
   });
 
   it("gives a long table's ranges and counts", async () => {
@@ -189,8 +192,8 @@ describe("obj-2: table", () => {
       (r) => r,
     );
     const lines = (await show(wide)).lines ?? [];
-    expect(lines[11]).toBe("| ... 10 rows omitted ...   |");
-    expect(lines[11]?.length).toBe(lines[0]?.length);
+    expect(lines[12]).toBe("| ... 10 rows omitted ...   |");
+    expect(lines[12]?.length).toBe(lines[0]?.length);
   });
 
   it("shows a wide table's first and last 10 columns", async () => {
@@ -202,6 +205,7 @@ describe("obj-2: table", () => {
     const lines = (await show(table)).lines ?? [];
     expect(lines[0]).toStartWith("| C0 | C1 |");
     expect(lines[0]).toContain("| C9 | ... | C32 |");
+    expect(lines[1]).toContain("| -- | --- | --- |");
     expect(lines.at(-1)).toBe("Returned 2 of 2 rows; 20 of 42 columns shown.");
     expect(table.viewports[0]?.columns).toHaveLength(20);
     const json = (await show(table, {}, true)).json ?? {};
@@ -211,7 +215,9 @@ describe("obj-2: table", () => {
 
   it("shows an empty table's header", async () => {
     const table = fakeTable([{ name: "X", type: "int" }], 0, () => 0);
-    expect(await show(table)).toEqual({ lines: ["| X |"] });
+    expect(await show(table)).toEqual({
+      lines: ["| X |", "| - |", "Returned 0 of 0 rows."],
+    });
     expect(table.viewports).toEqual([]);
   });
 
