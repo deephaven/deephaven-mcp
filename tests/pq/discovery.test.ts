@@ -7,6 +7,7 @@ import { Store } from "../../src/actions/auth/store.ts";
 import {
   detailPq,
   discoverPqs,
+  listPqs,
   resolveQuery,
   selectPq,
   waitForQueryInfo,
@@ -16,6 +17,7 @@ import * as queryTable from "../../src/actions/pq/query-table.ts";
 import type { Context } from "../../src/cli/command.ts";
 import { CommandLifecycle } from "../../src/cli/lifecycle.ts";
 import { pq } from "../../src/commands/pq/index.ts";
+import { DhError } from "../../src/errors.ts";
 import { lazyPrompter } from "../../src/ui/prompt.ts";
 import { tempDir } from "../helpers.ts";
 
@@ -307,6 +309,68 @@ test("detail maps permission failures and explicit fields need not fetch editabl
   } finally {
     authSpy.mockRestore();
     editable.mockRestore();
+  }
+});
+
+test("listing classifies table factory permission errors without masking other failures", async () => {
+  const store = await setup();
+  const authSpy = spyOn(auth, "requireAuth").mockResolvedValue(
+    session([query("10", "first")]),
+  );
+  const failure = new DhError(
+    "pq_failed",
+    "The table factory rejected QueryInfo",
+    undefined,
+    "not authorized",
+  );
+  const tableSpy = spyOn(queryTable, "openQueryTable").mockRejectedValue(
+    failure,
+  );
+  try {
+    await expect(
+      listPqs(store, "one", new CommandLifecycle(), {}),
+    ).rejects.toMatchObject({
+      code: "pq_forbidden",
+      exit: 4,
+      detail: "not authorized",
+    });
+    const other = new DhError(
+      "pq_failed",
+      "The table factory rejected QueryInfo",
+      undefined,
+      "table unavailable",
+    );
+    tableSpy.mockRejectedValue(other);
+    await expect(
+      listPqs(store, "one", new CommandLifecycle(), {}),
+    ).rejects.toBe(other);
+  } finally {
+    tableSpy.mockRestore();
+    authSpy.mockRestore();
+  }
+});
+
+test("listing reports a changed PQ snapshot with retry guidance", async () => {
+  const first = query("10", "first");
+  const store = await setup();
+  const authSpy = spyOn(auth, "requireAuth").mockResolvedValue(
+    session([first]),
+  );
+  const tableSpy = spyOn(queryTable, "openQueryTable").mockResolvedValue(
+    mockQueryTable([first, query("11", "new")]),
+  );
+  try {
+    await expect(
+      listPqs(store, "one", new CommandLifecycle(), {}),
+    ).rejects.toMatchObject({
+      code: "pq_failed",
+      headline: "The PQ list is out of sync",
+      hint: "Retry the command.",
+      detail: expect.stringContaining("PQ 11"),
+    });
+  } finally {
+    tableSpy.mockRestore();
+    authSpy.mockRestore();
   }
 });
 
