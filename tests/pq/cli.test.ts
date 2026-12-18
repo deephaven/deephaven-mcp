@@ -137,6 +137,12 @@ test("PQ detail displays selectable nested keys at their own level", async () =>
 });
 
 test("PQ commands and collection options are discoverable from the CLI", async () => {
+  const root = await run([...CLI, "--help"], env);
+  expect(root.code).toBe(0);
+  expect(root.stdout).toContain(
+    "List and select Enterprise persistent queries.",
+  );
+  expect(root.stdout).not.toContain("PQ field reference");
   const result = await run([...CLI, "pq", "--help"], env);
   expect(result.code).toBe(0);
   expect(result.stdout).toContain("--filter");
@@ -145,6 +151,7 @@ test("PQ commands and collection options are discoverable from the CLI", async (
   expect(result.stdout.replace(/\s+/g, " ")).toContain(
     "default: status,serial,name,owner",
   );
+  expect(result.stdout.replace(/\s+/g, " ")).toContain("PQ field reference");
   expect(result.stdout.replace(/\s+/g, " ")).toContain(
     "cannot be combined with --fields",
   );

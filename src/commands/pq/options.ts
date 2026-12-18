@@ -43,7 +43,7 @@ export function collectionOptions(): Option[] {
       "Return a zero-based, end-exclusive slice; negative indexes count from the end.",
     ),
     fieldOption(
-      "Select comma-separated fields (default: status,serial,name,owner).",
+      "Select comma-separated fields (default: status,serial,name,owner); see the PQ field reference.",
     ),
     once(
       "--field-preview <n|all>",

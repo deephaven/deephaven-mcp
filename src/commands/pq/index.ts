@@ -74,8 +74,7 @@ const detail = defineCommand<{ fields?: string }>({
 
 export const pq = defineCommand<ListOptions>({
   name: "pq",
-  description:
-    "List and select Enterprise persistent queries. Select fields from the PQ field reference; filter/sort fields are listed below.",
+  description: "List and select Enterprise persistent queries.",
   commands: [detail, use],
   options: collectionOptions(),
   async run(ctx, _args, options) {
