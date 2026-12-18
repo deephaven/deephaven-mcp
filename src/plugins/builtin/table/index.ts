@@ -18,11 +18,11 @@ interface Range {
 interface Shaped {
   columns: { name: string; type: string }[];
   items: Record<string, Cell>[];
-  row_ranges: Range[];
-  total_rows: number;
-  omitted_rows: number;
-  total_columns: number;
-  omitted_columns: number;
+  item_ranges: Range[];
+  total_items: number;
+  omitted_items: number;
+  total_fields: number;
+  omitted_fields: number;
   is_complete: boolean;
   /** Where the omitted rows go in `items`, for lines; not in JSON. */
   gapAt: number | null;
@@ -71,11 +71,11 @@ async function shape(ctx: ObjectContext): Promise<Shaped> {
     items: rows.map((cells) =>
       Object.fromEntries(columns.map((c, i) => [c.name, cells[i] ?? null])),
     ),
-    row_ranges: rowRanges,
-    total_rows: total,
-    omitted_rows: omittedRows,
-    total_columns: all.length,
-    omitted_columns: omittedColumns,
+    item_ranges: rowRanges,
+    total_items: total,
+    omitted_items: omittedRows,
+    total_fields: all.length,
+    omitted_fields: omittedColumns,
     is_complete: omittedRows === 0 && omittedColumns === 0,
     gapAt: omittedRows ? MAX_ROWS / 2 : null,
     columnGapAt: omittedColumns ? MAX_COLUMNS / 2 : null,
@@ -146,7 +146,7 @@ function render(s: Shaped): string[] {
   const lines = [line(header), ...body.map(line)];
   if (s.gapAt !== null) {
     const width = lines[0]?.length ?? 0;
-    const omitted = `| ... ${s.omitted_rows} rows omitted ...`;
+    const omitted = `| ... ${s.omitted_items} rows omitted ...`;
     lines.splice(
       s.gapAt + 1,
       0,
@@ -154,10 +154,12 @@ function render(s: Shaped): string[] {
     );
   }
   if (!s.is_complete) {
-    const columns = s.omitted_columns
-      ? `; ${s.columns.length} of ${s.total_columns} columns shown`
+    const columns = s.omitted_fields
+      ? `; ${s.columns.length} of ${s.total_fields} columns shown`
       : "";
-    lines.push(`Returned ${s.items.length} of ${s.total_rows} rows${columns}.`);
+    lines.push(
+      `Returned ${s.items.length} of ${s.total_items} rows${columns}.`,
+    );
   }
   return lines;
 }
@@ -183,18 +185,18 @@ export default definePlugin({
           type: "array",
           description: "Each row shown, keyed by column name.",
         },
-        row_ranges: {
+        item_ranges: {
           type: "array",
           description:
             "Which rows items holds: zero-based, end-exclusive ranges.",
         },
-        total_rows: { type: "number", description: "The table's row count." },
-        omitted_rows: { type: "number", description: "Rows not in items." },
-        total_columns: {
+        total_items: { type: "number", description: "The table's row count." },
+        omitted_items: { type: "number", description: "Rows not in items." },
+        total_fields: {
           type: "number",
           description: "The table's column count.",
         },
-        omitted_columns: {
+        omitted_fields: {
           type: "number",
           description: "Columns not in columns.",
         },

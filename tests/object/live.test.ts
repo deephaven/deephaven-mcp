@@ -96,9 +96,9 @@ describe.skipIf(!LIVE)("dh object on a real server", () => {
 
     const wide = await dh(["object", "table", "obj_wide", "-o", "json"]);
     expect(JSON.parse(wide.stdout)).toMatchObject({
-      row_ranges: [{ start: 0, end: 2 }],
-      total_columns: 42,
-      omitted_columns: 22,
+      item_ranges: [{ start: 0, end: 2 }],
+      total_fields: 42,
+      omitted_fields: 22,
       is_complete: false,
     });
   });
@@ -122,7 +122,7 @@ describe.skipIf(!LIVE)("dh object on a real server", () => {
     expect(JSON.parse(json.stdout)).toMatchObject({
       type: "Table",
       views: ["table"],
-      output: { total_rows: 3 },
+      output: { total_items: 3 },
     });
     const fig = await dh(["object", "detail", "obj_fig"]);
     expect(fig.stdout).toBe("type: Figure\n");

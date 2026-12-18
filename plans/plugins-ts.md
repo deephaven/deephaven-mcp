@@ -13,7 +13,7 @@ links. If this plan and those disagree, they win.
 | 2 | Plugin API, objects and the built-in `table` (`--reverse` only) | `api-*` but `api-3`, `obj-*` | |
 | 3 | The built-in `ui` | `ui-*` | |
 | 4 | Plugin sources, `dh plugin`, `@deephaven/cli-plugin` published | `src-*`, `api-3` | |
-| 5 | `table` options | Its own design, in `OBJECTS_TABLE.md`, using the PQ plan's (#223) collection shaping and table rendering, with the `ctx` table helpers | |
+| 5 | `table` options | Its own design, in `OBJECTS_TABLE.md`, using [collection shaping](../docs/COLLECTIONS.md) and its table rendering, with the `ctx` table helpers | |
 | 6 | `ui` moves to `deephaven.ui` (deephaven-plugins, then this repo) | `move-*` | |
 | — | Command plugins | Its own design | |
 
@@ -31,8 +31,8 @@ the PR column; PR 6 links one PR in each repo.
   are proven with unit tests that run views from plugin definitions in the
   test; end-to-end tests use the built-ins. `api-3` checks package files, so
   it waits for PR 4's sources. PR 3 adds end-to-end resolver tests with `ui`.
-- **PR 2's `table`** renders in the plugin itself, with the PQ plan's
-  defaults and output, so PR 5 adds options without changing that output.
+- **PR 2's `table`** renders in the plugin itself, with
+  [collection shaping](../docs/COLLECTIONS.md)'s defaults and output, so PR 5 adds options without changing that output.
   PR 5 moves the rendering into `dh` behind the `ctx` table helpers, shared
   with `dh pq`.
 - **PR 2's built-ins:** `packages/cli-plugin/` starts here as a Bun

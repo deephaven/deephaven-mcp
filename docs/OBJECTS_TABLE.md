@@ -20,10 +20,11 @@ way: `dh object table my_dash/ui-dashboard:1`.
 
 ## Limits
 
-`table` shows at most 20 rows and 20 columns. A table with more rows shows
-its first 10 and last 10, with one line in place of the rest. A table with more
-columns shows its first 10 and last 10, with a `...` column in place of the
-rest. When anything is omitted, a last line says how much was shown:
+`table` shows at most 20 rows and 20 columns, the default
+[preview](COLLECTIONS.md#item-selection) of collection shaping. A table with
+more rows shows its first 10 and last 10, with one line in place of the rest. A
+table with more columns shows its first 10 and last 10, with a `...` column in
+place of the rest. When anything is omitted, a last line says how much was shown:
 
 ```text
 $ dh object table prices
@@ -55,7 +56,8 @@ Returned 20 of 1000 rows.
 With columns omitted too, the last line ends with them, such as
 `Returned 20 of 1000 rows; 20 of 42 columns shown.`
 
-Options to choose rows and columns are coming in a separate table design.
+Options to choose rows and columns are coming in a separate table design,
+built on [collection shaping](COLLECTIONS.md).
 
 ## Values
 
@@ -92,8 +94,9 @@ $ dh object table my_tbl --reverse
 
 ## JSON
 
-With `-o json`, `table` prints one JSON line, shown here formatted for
-`my_tbl`:
+With `-o json`, `table` prints one JSON line in the
+[collection](COLLECTIONS.md#json-collections) shape, with each row an item and
+each column a field, plus `columns`. Shown here formatted for `my_tbl`:
 
 ```json
 {
@@ -107,11 +110,11 @@ With `-o json`, `table` prints one JSON line, shown here formatted for
     { "Symbol": "MSFT", "Price": 411.1, "Change": -0.35 },
     { "Symbol": "GOOG", "Price": 176.85, "Change": 0.6 }
   ],
-  "row_ranges": [{ "start": 0, "end": 3 }],
-  "total_rows": 3,
-  "omitted_rows": 0,
-  "total_columns": 3,
-  "omitted_columns": 0,
+  "item_ranges": [{ "start": 0, "end": 3 }],
+  "total_items": 3,
+  "omitted_items": 0,
+  "total_fields": 3,
+  "omitted_fields": 0,
   "is_complete": true
 }
 ```
@@ -120,10 +123,10 @@ With `-o json`, `table` prints one JSON line, shown here formatted for
 | --- | --- |
 | `columns` | Each column shown, by name and type, in order |
 | `items` | Each row shown, as an object keyed by column name |
-| `row_ranges` | Which rows `items` holds, as zero-based, end-exclusive ranges, in order. `--reverse` counts from the last row |
-| `total_rows`, `omitted_rows` | The table's row count, and how many rows aren't in `items` |
-| `total_columns`, `omitted_columns` | The table's column count, and how many columns aren't in `columns` |
+| `item_ranges` | Which rows `items` holds, as zero-based, end-exclusive ranges, in order. `--reverse` counts from the last row |
+| `total_items`, `omitted_items` | The table's row count, and how many rows aren't in `items` |
+| `total_fields`, `omitted_fields` | The table's column count, and how many columns aren't in `columns` |
 | `is_complete` | `true` when no rows or columns are omitted |
 
-For `prices` above, `row_ranges` is
+For `prices` above, `item_ranges` is
 `[{ "start": 0, "end": 10 }, { "start": 990, "end": 1000 }]`.

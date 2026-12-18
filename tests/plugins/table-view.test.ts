@@ -129,11 +129,11 @@ describe("obj-2: table", () => {
         { Symbol: "MSFT", Price: 411.1 },
         { Symbol: "GOOG", Price: 176.85 },
       ],
-      row_ranges: [{ start: 0, end: 3 }],
-      total_rows: 3,
-      omitted_rows: 0,
-      total_columns: 2,
-      omitted_columns: 0,
+      item_ranges: [{ start: 0, end: 3 }],
+      total_items: 3,
+      omitted_items: 0,
+      total_fields: 2,
+      omitted_fields: 0,
       is_complete: true,
     });
   });
@@ -169,14 +169,14 @@ describe("obj-2: table", () => {
 
   it("gives a long table's ranges and counts", async () => {
     const json = (await show(prices(), {}, true)).json ?? {};
-    expect(json.row_ranges).toEqual([
+    expect(json.item_ranges).toEqual([
       { start: 0, end: 10 },
       { start: 990, end: 1000 },
     ]);
     expect(json).toMatchObject({
-      total_rows: 1000,
-      omitted_rows: 980,
-      omitted_columns: 0,
+      total_items: 1000,
+      omitted_items: 980,
+      omitted_fields: 0,
       is_complete: false,
     });
     expect(json.items).toHaveLength(20);
@@ -205,7 +205,7 @@ describe("obj-2: table", () => {
     expect(lines.at(-1)).toBe("Returned 2 of 2 rows; 20 of 42 columns shown.");
     expect(table.viewports[0]?.columns).toHaveLength(20);
     const json = (await show(table, {}, true)).json ?? {};
-    expect(json).toMatchObject({ total_columns: 42, omitted_columns: 22 });
+    expect(json).toMatchObject({ total_fields: 42, omitted_fields: 22 });
     expect(json.columns).toHaveLength(20);
   });
 
