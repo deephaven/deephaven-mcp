@@ -17,13 +17,12 @@ Plugins add to what `dh` can do. There are two kinds:
 
 ```text
 $ dh plugin
-| Package                          | Source   | State       | Type                   | View         | Locator |
-| -------------------------------- | -------- | ----------- | ---------------------- | ------------ | ------- |
-| table                            | built-in | ok          | Table                  | table        | no      |
-| ui                               | built-in | ok          | deephaven.ui.Element   | ui           | yes     |
-| ui                               | built-in | ok          | deephaven.ui.Dashboard | ui-dashboard | yes     |
-| @example/js-plugin-heatmap@0.3.0 | console  | unsupported |                        |              |         |
-| @example/js-plugin-tables@1.0.0  | console  | conflict    |                        |              |         |
+package,source,state,type,view,locator
+table,built-in,ok,Table,table,no
+ui,built-in,ok,deephaven.ui.Element,ui,yes
+ui,built-in,ok,deephaven.ui.Dashboard,ui-dashboard,yes
+@example/js-plugin-heatmap@0.3.0,console,unsupported,,,
+@example/js-plugin-tables@1.0.0,console,conflict,,,
 
 @example/js-plugin-heatmap@0.3.0: ignored. Needs dh >=3.4.0; this is 3.2.1.
 @example/js-plugin-tables@1.0.0: ignored. The built-in table plugin already defines a view named "table".
@@ -31,7 +30,7 @@ $ dh plugin
 
 Each row is one object type a package's views show, with the view and
 whether it has a resolver for [locators](OBJECTS.md#object-ids). A package
-that can't be used has one row with its state, and a line below the table:
+that can't be used has one row with its state, and a line below the rows:
 `<package>: ignored. <reason>`. Order: `built-in`, `local`, `console`; by
 name within each.
 

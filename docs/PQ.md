@@ -57,7 +57,6 @@ The list excludes interactive consoles. `●` marks the selected PQ.
 ```text
 $ dh pq --filter 'owner = "user-a@example.com" AND status = "Running"' --sort 'name,serial'
   | Status  | Serial | Name   | Owner              |
-  | ------- | ------ | ------ | ------------------ |
 ● | Running | 123    | prices | user-a@example.com |
 Returned 1 of 1 PQs.
 ```

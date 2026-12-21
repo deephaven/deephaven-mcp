@@ -10,7 +10,7 @@ links. If this plan and those disagree, they win.
 | # | Scope | Delivers | PR |
 | --- | --- | --- | --- |
 | 1 | Sandbox | `sandbox-*` | |
-| 2 | Plugin API, objects and the built-in `table` (`--reverse` only) | `api-*` but `api-3`, `obj-*` | |
+| 2 | Plugin API, objects and the built-in `table` (`--reverse` and `--truncate` only) | `api-*` but `api-3`, `obj-*` | |
 | 3 | The built-in `ui` | `ui-*` | |
 | 4 | Plugin sources, `dh plugin`, `@deephaven/cli-plugin` published | `src-*`, `api-3` | |
 | 5 | `table` options | Its own design, in `OBJECTS_TABLE.md`, using [collection shaping](../docs/COLLECTIONS.md) and its table rendering, with the `ctx` table helpers | |
@@ -34,7 +34,8 @@ the PR column; PR 6 links one PR in each repo.
 - **PR 2's `table`** renders in the plugin itself, with
   [collection shaping](../docs/COLLECTIONS.md)'s defaults and output, so PR 5 adds options without changing that output.
   PR 5 moves the rendering into `dh` behind the `ctx` table helpers, shared
-  with `dh pq`.
+  with `dh pq`'s CSV renderer; that brings `FORCE_COLOR` column colors and
+  truncation by display width, where PR 2 counts characters.
 - **PR 2's built-ins:** `packages/cli-plugin/` starts here as a Bun
   workspace package, unpublished: `definePlugin`, the plugin types, the spec
   checks and `buildPlugin(entry)`; the `deephaven-cli-plugin` command around

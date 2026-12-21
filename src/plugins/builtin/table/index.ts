@@ -24,10 +24,6 @@ interface Shaped {
   total_fields: number;
   omitted_fields: number;
   is_complete: boolean;
-  /** Where the omitted rows go in `items`, for lines; not in JSON. */
-  gapAt: number | null;
-  /** Where the omitted columns go in `columns`, for lines; not in JSON. */
-  columnGapAt: number | null;
 }
 
 /** All of `count` when it fits in `max`, else its first and last halves. */
@@ -77,8 +73,6 @@ async function shape(ctx: ObjectContext): Promise<Shaped> {
     total_fields: all.length,
     omitted_fields: omittedColumns,
     is_complete: omittedRows === 0 && omittedColumns === 0,
-    gapAt: omittedRows ? MAX_ROWS / 2 : null,
-    columnGapAt: omittedColumns ? MAX_COLUMNS / 2 : null,
   };
 }
 
@@ -122,42 +116,79 @@ function isoInstant(nanos: bigint): string {
   return `${date}.${fraction.toString().padStart(9, "0").replace(/0+$/, "")}Z`;
 }
 
-function text(cell: Cell): string {
-  return cell === null ? "null" : String(cell);
+/** Cell width before `…`, by default; `--truncate 0` turns it off. */
+const TRUNCATE = 40;
+
+/** A control character as an escape, so each row stays one line. */
+function escapeControls(value: string): string {
+  let result = "";
+  for (const char of value) {
+    const code = char.codePointAt(0) ?? 0;
+    if (char === "\n") result += "\\n";
+    else if (char === "\r") result += "\\r";
+    else if (char === "\t") result += "\\t";
+    else if (code < 32 || (code >= 127 && code <= 159))
+      result += `\\u${code.toString(16).padStart(4, "0")}`;
+    else result += char;
+  }
+  return result;
 }
 
-/** The pipe table, with the omitted rows' line and the count line. */
-function render(s: Shaped): string[] {
-  const header: string[] = s.columns.map((c) => c.name);
-  const body: string[][] = s.items.map((item) =>
-    s.columns.map((c) => text(item[c.name] ?? null)),
-  );
-  if (s.columnGapAt !== null) {
-    const at = s.columnGapAt;
-    header.splice(at, 0, "...");
-    for (const cells of body) cells.splice(at, 0, "...");
-  }
-  const widths = header.map((h, i) =>
-    Math.max(h.length, ...body.map((cells) => cells[i]?.length ?? 0)),
-  );
-  const line = (cells: string[]) =>
-    `| ${cells.map((c, i) => c.padEnd(widths[i] ?? 0)).join(" | ")} |`;
+function csvCell(value: string, forceQuote = false): string {
+  return forceQuote || /[",]/.test(value)
+    ? `"${value.replaceAll('"', '""')}"`
+    : value;
+}
 
-  const separator = line(widths.map((w) => "-".repeat(w)));
-  const lines = [line(header), separator, ...body.map(line)];
-  if (s.gapAt !== null) {
-    const width = lines[0]?.length ?? 0;
-    const omitted = `| ... ${s.omitted_items} rows omitted ...`;
-    lines.splice(
-      s.gapAt + 2,
-      0,
-      `${omitted.padEnd(Math.max(width - 1, omitted.length + 1))}|`,
-    );
-  }
+/** A cell as CSV, escaped and cut to `limit` characters. */
+function displayCell(
+  cell: Cell,
+  limit: number,
+): { text: string; truncated: boolean } {
+  const raw = cell === null ? "null" : String(cell);
+  const chars = Array.from(escapeControls(raw));
+  const truncated = limit > 0 && chars.length > limit;
+  const shown = truncated
+    ? `${chars.slice(0, limit - 1).join("")}…`
+    : chars.join("");
+  return {
+    text: csvCell(shown, cell === "" || cell === "null"),
+    truncated,
+  };
+}
+
+/** The rows as CSV, then a blank line and the counts. */
+function render(s: Shaped, truncate: number): string[] {
+  let truncated = false;
+  const rows = s.items.map((item) => {
+    const cells = s.columns.map((c) => {
+      const cell = displayCell(item[c.name] ?? null, truncate);
+      if (cell.truncated) truncated = true;
+      return cell.text;
+    });
+    if (cells.length === 1 && cells[0] === "") cells[0] = '""';
+    return cells.join(",");
+  });
+  const header = s.columns
+    .map((c) => csvCell(escapeControls(c.name)))
+    .join(",");
   const columns = s.omitted_fields
     ? `; ${s.columns.length} of ${s.total_fields} columns shown`
     : "";
-  lines.push(`Returned ${s.items.length} of ${s.total_items} rows${columns}.`);
+  const lines = [
+    header,
+    ...rows,
+    "",
+    `Returned ${s.items.length} of ${s.total_items} rows${columns}.`,
+  ];
+  if (s.omitted_items) {
+    const ranges = s.item_ranges.map((r) => `[${r.start},${r.end})`).join(", ");
+    lines.push(`Item ranges: ${ranges}.`);
+  }
+  if (truncated)
+    lines.push(
+      "Some cells truncated; use --truncate 0 or -o json for full values.",
+    );
   return lines;
 }
 
@@ -171,6 +202,12 @@ export default definePlugin({
         reverse: {
           type: "boolean",
           description: "Show rows from last to first.",
+        },
+        truncate: {
+          type: "number",
+          default: TRUNCATE,
+          description:
+            "Limit each cell to N characters; 0 for no limit. Text output only.",
         },
       },
       fields: {
@@ -203,15 +240,20 @@ export default definePlugin({
         },
       },
       async json(ctx) {
-        const {
-          gapAt: _gap,
-          columnGapAt: _columnGap,
-          ...json
-        } = await shape(ctx);
-        return json;
+        return await shape(ctx);
       },
       async lines(ctx) {
-        return render(await shape(ctx));
+        const truncate = ctx.options.truncate ?? TRUNCATE;
+        if (
+          typeof truncate === "number" &&
+          Number.isInteger(truncate) &&
+          truncate >= 0
+        )
+          return render(await shape(ctx), truncate);
+        return ctx.fail(
+          "usage",
+          "--truncate must be a whole number, 0 or more.",
+        );
       },
     },
   },

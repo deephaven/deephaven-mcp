@@ -143,15 +143,12 @@ and invalid viewport endpoints fail with usage guidance.
 
 ## Human-readable tables
 
-Commands share the table renderer. A separator row follows the header.
-Omitted field ranges use `...`. Omitted row ranges use `... N rows omitted ...`.
-A last line always gives the returned and total item counts, and the shown and
-selected field counts when fields are omitted. Selection markers belong to
-rendering metadata, not data columns.
+Commands share the table renderer. Omitted field ranges use `...`. Omitted row
+ranges use `... N rows omitted ...`. Selection markers belong to rendering
+metadata, not data columns.
 
 ```text
   | Status  | ... | Owner              |
-  | ------- | --- | ------------------ |
   | Running | ... | alice@example.com  |
   | ... 2 rows omitted ...             |
   | Stopped | ... | dave@example.com   |

@@ -9,54 +9,54 @@ view for the `Table` type, and no object resolver:
 
 ```text
 $ dh object table my_tbl
-| Symbol | Price  | Change |
-| ------ | ------ | ------ |
-| AAPL   | 189.42 | 1.2    |
-| MSFT   | 411.1  | -0.35  |
-| GOOG   | 176.85 | 0.6    |
+Symbol,Price,Change
+AAPL,189.42,1.2
+MSFT,411.1,-0.35
+GOOG,176.85,0.6
+
 Returned 3 of 3 rows.
 ```
 
-A table reached by locator, such as one in a dashboard, is shown the same
-way: `dh object table my_dash/ui-dashboard:1`.
+`table` prints CSV: a header line, then one line per row. A blank line
+follows, then how many rows were shown. A table reached by locator, such as one
+in a dashboard, is shown the same way: `dh object table my_dash/ui-dashboard:1`.
 
 ## Limits
 
 `table` shows at most 20 rows and 20 columns, the default
 [preview](COLLECTIONS.md#item-selection) of collection shaping. A table with
-more rows shows its first 10 and last 10, with one line in place of the rest. A
-table with more columns shows its first 10 and last 10, with a `...` column in
-place of the rest. A last line says how many rows were shown:
+more rows or columns shows its first 10 and last 10. When rows are omitted, a
+last line gives the ranges of rows shown, zero-based and end-exclusive:
 
 ```text
 $ dh object table prices
-| Seq | Price  |
-| --- | ------ |
-| 0   | 100    |
-| 1   | 100.25 |
-| 2   | 100.5  |
-| 3   | 100.75 |
-| 4   | 101    |
-| 5   | 101.25 |
-| 6   | 101.5  |
-| 7   | 101.75 |
-| 8   | 102    |
-| 9   | 102.25 |
-| ... 980 rows omitted ... |
-| 990 | 347.5  |
-| 991 | 347.75 |
-| 992 | 348    |
-| 993 | 348.25 |
-| 994 | 348.5  |
-| 995 | 348.75 |
-| 996 | 349    |
-| 997 | 349.25 |
-| 998 | 349.5  |
-| 999 | 349.75 |
+Seq,Price
+0,100
+1,100.25
+2,100.5
+3,100.75
+4,101
+5,101.25
+6,101.5
+7,101.75
+8,102
+9,102.25
+990,347.5
+991,347.75
+992,348
+993,348.25
+994,348.5
+995,348.75
+996,349
+997,349.25
+998,349.5
+999,349.75
+
 Returned 20 of 1000 rows.
+Item ranges: [0,10), [990,1000).
 ```
 
-With columns omitted, the last line ends with them, such as
+With columns omitted, the count line ends with them, such as
 `Returned 20 of 1000 rows; 20 of 42 columns shown.`
 
 Options to choose rows and columns are coming in a separate table design,
@@ -65,7 +65,10 @@ built on [collection shaping](COLLECTIONS.md).
 ## Values
 
 Cells appear the same way in text and in [JSON](#json), except that text
-shows strings without quotes:
+quotes a string only when CSV needs it: for a comma or quote, an empty string,
+or the string `null`. Text also writes control characters as escapes, such as
+`\n`, and cuts a cell longer than 40 characters to 39 and `…`, with a last
+line saying cells were cut. By column type:
 
 | Column type | Shown as | Example |
 | --- | --- | --- |
@@ -83,17 +86,18 @@ shows strings without quotes:
 | Option | Effect |
 | --- | --- |
 | `--reverse` | Show rows from last to first |
+| `--truncate <n>` | Cut each text cell to N characters; default 40, or 0 for no limit |
 
 `--reverse` applies before the row limit, so on a table over it, the first
 rows shown are the table's last 10, last first.
 
 ```text
 $ dh object table my_tbl --reverse
-| Symbol | Price  | Change |
-| ------ | ------ | ------ |
-| GOOG   | 176.85 | 0.6    |
-| MSFT   | 411.1  | -0.35  |
-| AAPL   | 189.42 | 1.2    |
+Symbol,Price,Change
+GOOG,176.85,0.6
+MSFT,411.1,-0.35
+AAPL,189.42,1.2
+
 Returned 3 of 3 rows.
 ```
 
