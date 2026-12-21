@@ -199,6 +199,7 @@ test("cli: console commands and errors are discoverable to agents", async () => 
     "dh console use",
     "dh console create",
     "dh console exec",
+    "dh console object",
     "dh console default",
     "dh console delete",
   ]);

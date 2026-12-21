@@ -4,6 +4,9 @@
   "repository": "deephaven/deephaven-mcp",
   "private": true,
   "type": "module",
+  "workspaces": [
+    "packages/*"
+  ],
   "packageManager": "bun@1.4.2",
   "scripts": {
     "dev": "bun --experimental-http2-fetch src/main.ts",
@@ -26,6 +29,8 @@
   },
   "devDependencies": {
     "@biomejs/biome": "^2.5.15",
+    "@deephaven-enterprise/jsapi-types": "2026.1.59",
+    "@deephaven/cli-plugin": "workspace:*",
     "@deephaven/jsapi-types": "1.0.0-dev0.40.5",
     "@types/bun": "^1.4.2",
     "@types/react": "^19.2.0",

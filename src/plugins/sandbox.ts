@@ -162,6 +162,29 @@ export class PluginSandbox implements BridgeOwner {
     }
   }
 
+  /** Whether the module's default export has a function at `path`. */
+  hasFunction(path: string[]): boolean {
+    const exports = this.#exports;
+    if (!exports) throw new Error("hasFunction before load");
+    try {
+      const { fn, self } = this.enter(() =>
+        this.#lookup(exports, ["default", ...path]),
+      );
+      fn.dispose();
+      self.dispose();
+      return true;
+    } catch (e) {
+      if (
+        e instanceof DhError &&
+        e.code === "plugin_failed" &&
+        !this.#failure
+      ) {
+        return false;
+      }
+      throw e;
+    }
+  }
+
   /** Removes the plugin's listeners, releases its proxies and shuts its runtime down. */
   dispose(): void {
     if (this.#closed) return;
