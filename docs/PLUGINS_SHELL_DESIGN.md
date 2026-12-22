@@ -69,8 +69,8 @@ flowchart LR
   errors JSON; for structured output, use the tool's own flag, such as
   `deephaven node status --json`.
 - After the command, every argument goes to the tool except `-h`/`--help`,
-  `-o json`/`-o human` and the first `--`. Declared options only document
-  the tool's flags; `dh` doesn't parse them.
+  `-o json`/`-o human` and the first `--`. Declared options and arguments
+  only document the tool's; `dh` doesn't parse them.
 - One spec shape covers both mappings: a spec's `commands` are `dh`'s
   top-level commands. Mapping under one command is a spec with one group.
 - A leaf's `argv` can name a whole group of the tool, as `dh etcd` does for
@@ -87,9 +87,9 @@ flowchart LR
 
 The `deephaven` node tool's spec maps its commands as top-level commands.
 This is part of it, with the descriptions from the tool's help. `dh node list`
-and `dh node join` run `deephaven node list` and `deephaven node join`, and
-`dh etcd` and `dh tls` pass any subcommand through to `deephaven etcd` and
-`deephaven tls`:
+and `dh node join` run `deephaven node list` and `deephaven node join`,
+`dh systemd status` documents the service it takes, and `dh etcd` and `dh tls`
+pass any subcommand through to `deephaven etcd` and `deephaven tls`:
 
 ```json
 {
@@ -100,8 +100,22 @@ and `dh node join` run `deephaven node list` and `deephaven node join`, and
       "name": "node",
       "description": "Create, list, revoke or join Deephaven cluster nodes, and show or set this node's properties.",
       "commands": [
-        { "name": "list", "description": "List the nodes of the cluster.", "argv": ["node", "list"] },
-        { "name": "join", "description": "Join this node to an existing cluster.", "argv": ["node", "join"] }
+        { "name": "list", "description": "List the nodes of the cluster.", "argv": ["node", "list"], "arguments": [] },
+        { "name": "join", "description": "Join this node to an existing cluster.", "argv": ["node", "join"], "arguments": [] }
+      ]
+    },
+    {
+      "name": "systemd",
+      "description": "Run this node's services under the systemd user manager.",
+      "commands": [
+        {
+          "name": "status",
+          "description": "Show status of every Deephaven unit, or of one service.",
+          "argv": ["systemd", "status"],
+          "arguments": [
+            { "name": "service", "description": "One service: director, dis, las, tdcp, tailer1 or etcd." }
+          ]
+        }
       ]
     },
     {
@@ -185,7 +199,15 @@ interface Leaf {
   description: string;
   argv: string[];             // the tool's arguments, before the user's
 
+  arguments?: Argument[];     // shown in help and dh agents; without it, args...
   options?: Option[];         // shown in help and dh agents
+}
+
+interface Argument {
+  name: string;               // such as "service", or "args..." for several
+  description: string;
+
+  required?: boolean;         // false when left out
 }
 
 interface Option {
@@ -207,6 +229,10 @@ interface Option {
   be empty, so a tool without subcommands maps to one leaf:
   `{ "name": "iriscat", "description": "…", "argv": [] }` makes
   `dh iriscat <args>` run `iriscat <args>`.
+- **Arguments:** a leaf without `arguments` shows one optional argument,
+  `args...`; `"arguments": []` shows none. Names follow the command name
+  rule, and only the last can end with `...`. A required argument can't
+  follow an optional one. Either way, `dh` passes every argument through.
 - **Options:** can't declare `-h` or `--help`, which `dh` keeps.
 - **Versions:** an `apiVersion` other than `1` makes the plugin
   `unsupported`. Fields `dh` doesn't know are ignored.
@@ -304,8 +330,9 @@ sequenceDiagram
 - **Help** for a plugin command comes from its spec, in the same layout as a
   built-in command's: the description, a leaf's declared options under
   "Options", and `-o` as the only global option. It never runs the tool. A
-  leaf's usage line ends `[args...]`. A group without a subcommand prints its
-  help.
+  leaf's usage line ends with its arguments, `<name>` when required and
+  `[name]` when not, and its declared arguments are listed under
+  "Arguments". A group without a subcommand prints its help.
 - **A leaf's help ends with "Errors:",** listing the codes a tool can cause
   in the row format of `dh agents` (`<code>  <exit>  <description>`), with
   the descriptions `dh agents` uses:
@@ -316,8 +343,8 @@ sequenceDiagram
     tool_unavailable  6  The tool doesn't exist or can't be run
   ```
 - **`dh agents -o json`** lists plugin commands with the others. Each command
-  a plugin adds has `"plugin": "<plugin name>"`. A leaf has one optional
-  argument, `args...`, and its declared options. The manifest's `pluginFlags`
+  a plugin adds has `"plugin": "<plugin name>"`. A leaf has its arguments,
+  as in help, and its declared options. The manifest's `pluginFlags`
   lists the flags `dh` keeps on plugin commands:
   `["-o, --output <format>", "-h, --help"]`.
 - **`dh agents`** without `-o json` adds, when there are plugin commands:
@@ -373,6 +400,15 @@ instead. Tests and PRs refer to criteria by ID, such as
     `<location>: options must be an array of objects with flags and description`
   - an option declaring `-h` or `--help`:
     `<location>: options can't declare -h or --help`
+  - `arguments` that isn't an array, or an argument without a string `name`
+    and `description`, or with a `required` that isn't a boolean:
+    `<location>: arguments must be an array of objects with name and description`
+  - a bad argument name:
+    `<location>: argument "<name>" must be lowercase letters, digits and -, starting with a letter`
+  - `...` on any argument but the last:
+    `<location>: only the last argument can end with ...`
+  - a required argument after an optional one:
+    `<location>: required argument <name> can't follow an optional one`
 - **spec-3** A spec whose `apiVersion` isn't `1` is `unsupported`, with
   `Plugin API <n>; this dh supports 1.`, and adds no commands. A spec with
   fields `dh` doesn't know loads as if they weren't there.
@@ -446,3 +482,13 @@ instead. Tests and PRs refer to criteria by ID, such as
   `dh etcd status` print what `deephaven node list` and
   `deephaven etcd status` print, with the same exit status when they succeed,
   and a tool prompt works on a terminal.
+- **exec-10** With a leaf declaring the arguments `service` with
+  `"required": true`, and `files...`:
+  - its help has the usage line `dh <path> [options] <service> [files...]`
+    and lists both under "Arguments" with their descriptions
+  - `dh agents -o json` lists them as `{ "name": "service", "optional": false }`
+    and `{ "name": "files...", "optional": true }`, and `dh agents` lists
+    `dh <path> <service> [files...]`
+  - a leaf with `"arguments": []` shows no arguments in either
+  - `dh <path>` with no arguments still runs the tool, which reports what's
+    missing

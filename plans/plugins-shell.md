@@ -12,7 +12,7 @@ links. If this plan and those disagree, they win.
 | 0 | `DH_CLI_` variable names (branch `bmingles_DH-23907_cli-env-prefix`) | Prerequisite: `dh` stops using `DH_INSTALL_DIR` and `DH_CONFIG_DIR` | |
 | 1 | Specs, finding the install, running, help and `dh agents` | `spec-1`–`spec-4`, `spec-6`, `spec-7`, `exec-1`–`exec-8` | |
 | 2 | Shell plugins in `dh plugin` | `spec-5` | |
-| 3 | Iris, sanluis: `dh-cli/shell/deephaven.json`, copied into the tarball's `dh-cli/shell/` | `exec-9`; its own Jira | |
+| 3 | Iris, sanluis (branch `bmingles_DH-24884_cli-shell-extensions-sanluis`): `dh-cli/shell/deephaven.json`, copied into the tarball's `dh-cli/shell/` | `exec-9`; DH-24884 | |
 | 4 | Iris, gplus: `dh-cli/shell/ctl.json` and a spec for `dhconfig`, copied into `/usr/illumon/latest/dh-cli/shell/` | Its own Jira | |
 
 PR 2 needs `dh plugin`, which TypeScript plugins PR 4 adds; if shell PR 2
@@ -37,6 +37,11 @@ PR merges, link it in the PR column.
   given in help and `dh agents`.
 - **Leaf commands** take a variadic `[args...]`, call
   `allowUnknownOption()`, and skip `registerCommand`'s extra-argument check.
+- **Declared arguments** don't replace that variadic, which still receives
+  everything. Show them with `.usage()` and an "Arguments:" help section, and
+  have `describeCommand` in `src/commands/agents.ts` take a plugin leaf's
+  declared list, rendered `<name>`/`[name]` as today, instead of
+  `registeredArguments`.
 - **Running:** `Bun.spawn([tool, ...argv, ...args])` with
   `stdio: ["inherit", "inherit", "inherit"]`. `ENOENT` and `EACCES` from the
   spawn are `tool_unavailable`.
@@ -78,14 +83,17 @@ PR merges, link it in the PR column.
 
   Both put them at `dh-cli/shell/` under the install root, so `dh` checks one
   path and `bin/<tool>` resolves on both.
-- **Iris PR 3** adds `deephaven.json`, written from `deephaven --help`. Its
-  `node`, `etcd`, `tls` and other top-level commands come from the tool's
-  picocli command classes. Its top-level commands on `rc/sanluis` are
-  `systemd`, `keys`, `tls`, `etcd`, `node`, `cluster`, `preflight` and
-  `coreplus`; none clash with `dh`'s built-ins (`auth`, `console`, `agents`,
+- **Iris PR 3** adds `deephaven.json`, written by hand from the tool's
+  picocli command classes. It maps every leaf, with its arguments and options,
+  and gives `[]` for a leaf that takes no arguments. Its top-level commands
+  on `rc/sanluis` are `systemd`, `keys`, `tls`, `etcd`, `node`, `cluster`,
+  `preflight` and `coreplus`; none clash with `dh`'s built-ins (`auth`, `console`, `agents`,
   and `object` and `plugin` from TypeScript plugins).
-  A unit test in `director/cli` loads it and checks that every leaf's `argv`
-  names a command in the picocli tree, so a renamed or removed command fails
-  the Iris build.
+  `DhShellSpecTest` in `director/cli` checks it against
+  `DeephavenCli.commandLine()`: every leaf's `argv` names a command, its
+  arguments and options match the command's visible ones, and every command
+  has a leaf. A changed, added or removed command or option fails the Iris
+  build until the spec follows. `director/cli/build.gradle` passes the spec's
+  path to the test as the system property `deephaven.dhShellSpec`.
 - **Iris PR 4** comes after the node tool works end to end. On gplus the
   tools run as `irisadmin`, so it may bring back `tool.runAs`.
